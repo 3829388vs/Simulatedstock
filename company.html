@@ -821,6 +821,9 @@
             <button class="speed-btn" :disabled="projectPage >= totalProjectPages" @click="projectPage++">下一页</button>
           </div>
         </div>
+		<div v-if="displayedProjectList.length === 0" class="empty" style="grid-column:1/-1">
+		  暂无可投资项目。招聘「市场」员工并等待每周更新项目列表。或提升【市场】员工数量以解锁更高金额项目。
+		</div>
       </template>
 
       <template v-if="externalView === 'investments'">
@@ -863,9 +866,6 @@
             <button class="speed-btn" :disabled="investmentPage <= 1" @click="investmentPage--">上一页</button>
             <span class="pager-info">{{ investmentPage }} / {{ totalInvestmentPages }}</span>
             <button class="speed-btn" :disabled="investmentPage >= totalInvestmentPages" @click="investmentPage++">下一页</button>
-          </div>
-          <div v-if="displayedProjectList.length === 0" class="empty" style="grid-column:1/-1">
-            暂无可投资项目。招聘「市场」员工并等待每周刷新，或提升市场员工数量以解锁更高金额项目。
           </div>
         </div>
       </template>
@@ -980,8 +980,11 @@
             <div class="product-meta" v-if="p.status === '研发中'">研发周期：{{ p.rndDays }} 天</div>
             <div class="product-meta">本周销售额：<span :class="pnlClass(p.weeklyIncome)">{{ fmtBigSigned(p.weeklySellMoney) }}</span></div>
             <div class="product-meta">本周运营费：<span class="down">{{ fmtBig(p.weeklyOperationFee || 0) }}</span></div>
-            <div class="product-meta">产品成本：<span class="down">{{ fmtBig(p.weeklySellMoney*(1 - productType[p.type].maoli) || 0) }}</span></div>
+            <div class="product-meta">产品成本：<span class="down">{{ fmtBig((p.weeklySellMoney*(1 - productType[p.type].maoli))*(1-p.equipment.packaging*0.12) || 0) }}</span></div>
             <div class="product-meta">运营人员：{{ activeAssignedCount(p) }} 人</div>
+			<div class="product-meta">
+			  供需比：{{ (p.weeklyDemand || 0) > 0 ? ((p.weeklyCapacity || 0) / p.weeklyDemand).toFixed(2) : '—' }}
+			</div>
             <div class="product-meta">市场份额：{{ ((p.marketShare || 0) * 100).toFixed(2) }}%</div>
             <div class="product-meta">净利润：<span :class="pnlClass(p.totalIncome - p.totalOperationFee)">{{ fmtBigSigned(p.totalIncome - p.totalOperationFee) }}</span></div>
             <div class="product-status"
@@ -1647,9 +1650,22 @@
       <div class="row"><span>广告投入</span><span>{{ productDetail.adFeeWan || 0 }} 万元</span></div>
 	  <div class="row"><span>产品成本</span><span class="down">{{ fmtBig(productDetail.weeklySellMoney*(1 - productType[productDetail.type].maoli) || 0) }}</span></div>
       <div class="row"><span>本周运营费</span><span class="down">{{ fmtBig(productDetail.weeklyOperationFee || 0) }}</span></div>
-      <div class="row"><span>累计运营费</span><span class="down">{{ fmtBig(productDetail.totalOperationFee || 0) }}</span></div>
       <div style="font-size:11px;color:#6e7681;margin-top:6px;line-height:1.6;text-align: right;">每有1位【运营】员工，减少运营成本10%(最多80%)</div>
-		<div class="row"><span>状态</span><span>{{ productDetail.paused ? '暂停生产' : productDetail.status }}</span></div>      <div class="row"><span>市场份额</span><span>{{ ((productDetail.marketShare || 0) * 100).toFixed(2) }}%</span></div>
+		<div class="row"><span>状态</span><span>{{ productDetail.paused ? '暂停生产' : productDetail.status }}</span></div>      
+		<div class="row"><span>市场份额</span><span>{{ ((productDetail.marketShare || 0) * 100).toFixed(2) }}%</span></div>
+		<div class="row"><span>本周产能</span><span>{{ productDetail.weeklyCapacity || 0 }}</span></div>
+		<div class="row"><span>本周需求量</span><span>{{ productDetail.weeklyDemand || 0 }}</span></div>
+		<div class="row"><span>供需比</span><span :class="productSupplyDemandRatio > 1 ? 'down' : 'up'">
+		  {{ productSupplyDemandRatio >= 999 ? '∞' : productSupplyDemandRatio.toFixed(2) }}
+		</span></div>
+		<div class="row" v-if="productDetail.equipmentCostTotal > 0">
+		  <span>设备累计投入</span>
+		  <span>{{ fmtBig(productDetail.equipmentCostTotal) }}</span>
+		</div>
+		<div class="row" v-if="(productWorkersCount || 0) < 6">
+		  <span>生产工不足</span>
+		  <span class="down">当前 {{ productWorkersCount }} 人，低于 6 人无产能</span>
+		</div>
       <div class="row" v-if="productDetail.patent"><span>专利</span><span class="up">🏆 已获专利</span></div>
       <div class="row" v-if="productDetail.innovation"><span>创新研发</span><span class="up">研发中（至 {{ productDetail.innovation.endDate }}）</span></div>
       <div class="row"><span>本周销售额</span><span :class="pnlClass(productDetail.weeklyIncome)">{{ fmtBigSigned(productDetail.weeklySellMoney) }}</span></div>
@@ -1699,6 +1715,8 @@
 		        @click="toggleProductPause(productDetail)">
 		  {{ productDetail.paused ? '▶ 恢复生产' : '⏸ 暂停生产' }}
 		</button>
+		<button class="act" style="width:100%;margin-top:10px"
+		        @click="openEquipment(productDetail)">🔧 设备采购</button>
         <button class="act" style="width:100%;margin-top:10px"
                 :disabled="!!productDetail.innovation"
                 @click="openInnovation(productDetail)">
@@ -1780,6 +1798,62 @@
       <div class="modal-actions">
         <button class="btn-ghost" @click="acquisitionDetail = null">取消</button>
         <button class="act" @click="buyCompany(acquisitionDetail)">收购</button>
+      </div>
+    </div>
+  </div>
+  <div v-if="equipModal" class="modal-mask" @click.self="equipModal = null">
+    <div class="modal" style="max-width:560px">
+      <h3>设备采购 · {{ equipModal.product.name }}</h3>
+  
+      <div class="form-item">
+        <label>选择设备</label>
+        <select v-model="equipModal.type"
+                style="width:100%;background:#0d1117;border:1px solid #2b3444;color:#e6edf3;border-radius:8px;padding:10px 12px;font-size:14px">
+          <option v-for="e in equipmentList" :key="e.id" :value="e.id">
+            {{ e.name }} · {{ (e.price / 10000).toFixed(0) }} 万 / 套
+          </option>
+        </select>
+        <div style="font-size:11px;color:#6e7681;margin-top:6px;line-height:1.6">
+          <span v-if="equipSelectedInfo?.capacityType === 'worker'">
+            产能加成：每个生产工每天 +{{ equipSelectedInfo.capacityBonus }}
+          </span>
+          <span v-else-if="equipSelectedInfo?.capacityType === 'independent'">
+            独立产能：每天 +{{ equipSelectedInfo.capacityBonus }}
+          </span>
+          <span v-else>无产能加成</span>
+          <span style="margin-left:8px">
+            · 该槽位已装配 {{ equipSlotUsed }} / {{ equipSlotLimit }}
+          </span>
+        </div>
+      </div>
+  
+      <div class="form-item">
+        <label>购买数量（当前槽位剩余 {{ equipSlotRemaining }} 个）</label>
+        <input v-model.number="equipModal.qty" type="number" min="1" :max="equipSlotRemaining" step="1"
+               style="width:100%;background:#0d1117;border:1px solid #2b3444;color:#e6edf3;border-radius:8px;padding:10px 12px;font-size:14px">
+      </div>
+  
+      <div class="property-calc-box">
+        <div class="row">
+          <span>总价格</span>
+          <span style="color:#e6edf3;font-weight:700">{{ fmtBig(equipTotalPrice) }}</span>
+        </div>
+      </div>
+  
+      <div style="margin-top:14px;font-size:13px;color:#8b949e">已装配设备：</div>
+      <div style="margin-top:6px;max-height:24vh;overflow-y:auto;font-size:12px;line-height:1.9;color:#c9d1d9">
+        <div v-for="item in equipCurrentList" :key="item.name">
+          {{ item.name }} × {{ item.count }}
+          <span style="color:#6e7681">
+            （{{ item.capacityType === 'worker' ? '生产工 +' + item.capacityBonus + '/天' : item.capacityType === 'independent' ? '独立 +' + item.capacityBonus + '/天' : '无产能' }}）
+          </span>
+        </div>
+        <div v-if="equipCurrentList.length === 0" style="color:#6e7681">暂无设备</div>
+      </div>
+  
+      <div class="modal-actions">
+        <button class="btn-ghost" @click="equipModal = null">取消</button>
+        <button class="act" :disabled="equipSlotRemaining <= 0" @click="buyEquipment">购买</button>
       </div>
     </div>
   </div>
@@ -3633,6 +3707,38 @@ const PROPERTY_RENT_MODES = {
   '地产开发': { mode: 'sale', areaPerTenant: 100 },
   '景区':     { mode: 'scenery' },
 };
+/* =========================================================
+ *  产品设备
+ *  slot 用于上限判断：line ≤ 10（含全自动生产线），robot ≤ 50，packaging ≤ 10
+ *  capacityType: worker = 乘生产工数量；independent = 独立加成；none = 无产能
+ * ========================================================= */
+const PRODUCT_EQUIPMENT = [
+  { id: 'normalLine',   name: '流水线生产设备（普通）', price: 330000,   slot: 'line',      capacityType: 'worker',      capacityBonus: 1  },
+  { id: 'advancedLine', name: '流水线生产设备（高级）', price: 850000,   slot: 'line',      capacityType: 'worker',      capacityBonus: 2  },
+  { id: 'autoLine',     name: '全自动生产线',           price: 5500000,  slot: 'line',      capacityType: 'independent', capacityBonus: 35 },
+  { id: 'robot',        name: '机器人',                 price: 260000,   slot: 'robot',     capacityType: 'independent', capacityBonus: 2  },
+  { id: 'packaging',    name: '全自动包装线',           price: 1160000,  slot: 'packaging', capacityType: 'none',        capacityBonus: 0  },
+];
+
+const EQUIPMENT_LIMITS = { line: 10, robot: 50, packaging: 3 };
+
+function equipmentById(id) {
+  return PRODUCT_EQUIPMENT.find(e => e.id === id) || null;
+}
+
+/** 某 slot 当前已装配数量 */
+function equipmentSlotUsed(prod, slot) {
+  const eq = prod.equipment || {};
+  return PRODUCT_EQUIPMENT
+    .filter(e => e.slot === slot)
+    .reduce((s, e) => s + (Number(eq[e.id]) || 0), 0);
+}
+
+/** 累计设备购买成本 */
+function calcEquipmentCostTotal(prod) {
+  const eq = prod.equipment || {};
+  return PRODUCT_EQUIPMENT.reduce((s, e) => s + (Number(eq[e.id]) || 0) * e.price, 0);
+}
 function propertyMode(prop) {
   const info = PROPERTY_RENT_MODES[prop.type];
   return info ? info.mode : 'scenery';
@@ -4013,6 +4119,15 @@ function normalizeCompany(company) {
         p.lastMonthUpdate = isNaN(d.getTime()) ? fmtMonth(new Date()) : fmtMonth(d);
       }
       if (p.marketShare == null) p.marketShare = calcMarketShare(p);
+	  if (p.weeklyCapacity == null) p.weeklyCapacity = 0;
+	  if (p.weeklyDemand == null) p.weeklyDemand = 0;
+	  if (!p.equipment || typeof p.equipment !== 'object') {
+	    p.equipment = { normalLine: 0, advancedLine: 0, autoLine: 0, robot: 0, packaging: 0 };
+	  }
+	  PRODUCT_EQUIPMENT.forEach(e => {
+	    if (p.equipment[e.id] == null) p.equipment[e.id] = 0;
+	  });
+	  if (p.equipmentCostTotal == null) p.equipmentCostTotal = calcEquipmentCostTotal(p);
     });
 	if (!company.marketProjectRefresh) {
 	  company.marketProjectRefresh = { lastDate: null, ids: [] };
@@ -4360,6 +4475,7 @@ createApp({
     subReportPage: 1,
     innovModal: null,   // { product, engineers: [], fund: 100 }
 	subInvestInput: 0,
+	equipModal: null,   // { product, type: 'normalLine', qty: 1 }
 	  productType: {
 	    '食品饮料':         { color: '#3fd07c',maoli: 0.23, tech: false },
 	    '建筑建材':         { color: '#d29922',maoli: 0.37, tech: false },
@@ -4566,6 +4682,45 @@ createApp({
         return false;
       });
     },
+	equipmentList() {
+	  return PRODUCT_EQUIPMENT;
+	},
+	equipSelectedInfo() {
+	  if (!this.equipModal) return null;
+	  return equipmentById(this.equipModal.type);
+	},
+	equipTotalPrice() {
+	  const info = this.equipSelectedInfo;
+	  if (!info) return 0;
+	  return info.price * (Number(this.equipModal.qty) || 0);
+	},
+	equipSlotUsed() {
+	  if (!this.equipModal) return 0;
+	  const info = this.equipSelectedInfo;
+	  if (!info) return 0;
+	  return equipmentSlotUsed(this.equipModal.product, info.slot);
+	},
+	equipSlotLimit() {
+	  const info = this.equipSelectedInfo;
+	  return info ? EQUIPMENT_LIMITS[info.slot] : 0;
+	},
+	equipSlotRemaining() {
+	  return Math.max(0, this.equipSlotLimit - this.equipSlotUsed);
+	},
+	equipCurrentList() {
+	  if (!this.equipModal) return [];
+	  const prod = this.equipModal.product;
+	  const eq = prod.equipment || {};
+	  return PRODUCT_EQUIPMENT
+	    .filter(e => (Number(eq[e.id]) || 0) > 0)
+	    .map(e => ({
+	      name: e.name,
+	      count: Number(eq[e.id]) || 0,
+	      price: e.price,
+	      capacityType: e.capacityType,
+	      capacityBonus: e.capacityBonus,
+	    }));
+	},
 	marketStaffCount() {
 	  return (this.company?.employees || []).filter(
 	    e => e.type === 'staff' && e.position === '市场'
@@ -4847,7 +5002,8 @@ createApp({
       const totalExtraInvest = list.reduce((s, p) => s + (Number(p.extraInvestWan) || 0) * 10000, 0);
       const totalAdCost = list.reduce((s, p) => s + (Number(p.adFeeWan) || 0) * 10000, 0);
       const totalOpCost = list.reduce((s, p) => s + (p.totalOperationFee || 0), 0);
-      return round2(totalIncome - totalRndCost - totalExtraInvest - totalAdCost - totalOpCost);
+      const totalEquipCost = list.reduce((s, p) => s + (Number(p.equipmentCostTotal) || 0), 0);
+      return round2(totalIncome - totalRndCost - totalExtraInvest - totalAdCost - totalOpCost - totalEquipCost);
     },
     productFormRndDays() {
       return productRndDays(this.productForm.type);
@@ -4856,6 +5012,27 @@ createApp({
       if (!this.productDetail) return { min: 0, max: 0 };
       return calcProductWeeklyRange(this.productDetail);
     },
+	productWorkersCount() {
+	  if (!this.productDetail || !this.company) return 0;
+	  return (this.productDetail.assignedEmployees || []).filter(id => {
+	    const emp = (this.company.employees || []).find(e => e.id === id);
+	    return emp && emp.position === '生产工' && emp.status === 'normal';
+	  }).length;
+	},
+	productSalesCount() {
+	  if (!this.productDetail || !this.company) return 0;
+	  return (this.productDetail.assignedEmployees || []).filter(id => {
+	    const emp = (this.company.employees || []).find(e => e.id === id);
+	    return emp && ['销售', '产品经理'].includes(emp.position) && emp.status === 'normal';
+	  }).length;
+	},
+	productSupplyDemandRatio() {
+	  if (!this.productDetail) return 0;
+	  const cap = Number(this.productDetail.weeklyCapacity) || 0;
+	  const dem = Number(this.productDetail.weeklyDemand) || 0;
+	  if (dem <= 0) return cap > 0 ? 999 : 0;
+	  return round2(cap / dem);
+	},
     PRODUCT_TYPES_LIST() { return PRODUCT_TYPES_LIST; },
     dishonestRemainDays() {
       if (!this.company?.loan || this.company.loan.creditStatus !== 'dishonest') return 0;
@@ -5675,9 +5852,9 @@ createApp({
             while (m && m < currentMonth) {
               prod.adEffectV = randomAdEffectV();
               if (prod.patent) {
-                prod.nValue = (Number(prod.nValue) || 0) + 60;
+                prod.nValue = (Number(prod.nValue) || 0) + 100;
               } else {
-                prod.nValue = Math.min(3000, (Number(prod.nValue) || 0) + 250);
+                prod.nValue = Math.min(3000, (Number(prod.nValue) || 0) + 300);
               }
               const [y, mm] = m.split('-').map(Number);
               const next = new Date(y, mm, 1);
@@ -5754,9 +5931,53 @@ createApp({
 			  return;
 			}
           while (dayDiff(lastSettle, currentDate) >= 7) {
-            // 产品运营费：研发费用 × 0.9%~2.2%
-            const rndCost = (Number(prod.investWan) || 0) * 10000 + (Number(prod.extraInvestWan) || 0)*10000;
-            const opFee = Math.round(rndCost * rand(0.009, 0.02))+9000;
+			   // ---------- 可用生产工数量 ----------
+			const workers = (prod.assignedEmployees || []).filter(id => {
+			  const emp = (company.employees || []).find(e => e.id === id);
+			  return emp && emp.position === '生产工' && emp.status === 'normal';
+			}).length;
+			  // ---------- 本周产能：生产工 ≥ 6 才有产能 ----------
+			  let weeklyCapacity = 0;
+			  if (workers >= 6) {
+			    const eq = prod.equipment || {};
+			    const normalLine   = Number(eq.normalLine)   || 0;
+			    const advancedLine = Number(eq.advancedLine) || 0;
+			    const autoLine     = Number(eq.autoLine)     || 0;
+			    const robot        = Number(eq.robot)        || 0;
+				const packaging =  Number(eq.packaging)       || 0;
+			    const workerProductivity = 1 + normalLine * 1 + advancedLine * 2;
+			    const independentProductivity = autoLine * 35 + robot * 2;
+			  
+			    weeklyCapacity = 7 * (5 + workers * workerProductivity + independentProductivity);
+			  }
+			  // ---------- 需求量：每周重新随机 ----------
+			  const investWan = (Number(prod.investWan) || 0) + (Number(prod.extraInvestWan) || 0);
+			  const adWan = Number(prod.adFeeWan) || 0;
+			  const share = Number(prod.marketShare) || 0;
+			  const maxDemandRaw = Math.floor((investWan + adWan * 0.5) * 0.1 * share);
+			  const minDemandRaw = Math.floor((investWan * 0.38 + adWan * 0.2) * 0.1 * share);
+			  const loD = Math.max(0, Math.min(maxDemandRaw, minDemandRaw));
+			  const hiD = Math.max(0, Math.max(maxDemandRaw, minDemandRaw));
+			  let demand = loD + Math.floor(Math.random() * (hiD - loD + 1));
+			  Object.keys(PRODUCT_TYPE_INFO).forEach(e => {
+			    if(prod.type == e){	//毛利高，需求量小，毛利低，需求量大
+					demand += Math.round((1 - PRODUCT_TYPE_INFO[e].maoli)*70)
+
+			    }
+			  })
+			    // 销售 / 产品经理增加需求量：每位 +10%，最多 +150%
+			    const salesCount = (prod.assignedEmployees || []).filter(id => {
+			      const emp = (company.employees || []).find(e => e.id === id);
+			      return emp && ['销售', '产品经理'].includes(emp.position) && emp.status === 'normal';
+			    }).length;
+			    const salesBoost = Math.min(1.5, salesCount * 0.1);
+			    demand = Math.round(demand * (1 + salesBoost));
+			   // 销售寒冬：需求量 × 0.3
+			    if (Math.random() < 0.27) demand = Math.round(demand * 0.3);
+				
+				
+            // 产品运营费
+            const opFee = Math.round(15000 + weeklyCapacity * 2000);
             let yunyinNum = 0
               prod.assignedEmployees.forEach(e => {
               	company.employees.forEach(i=>{
@@ -5772,38 +5993,22 @@ createApp({
             // 收益
             const range = calcProductWeeklyRange(prod);
             const prodMult = getMarketMultiplier(company, 'product', prod.type);
-            const share = Number(prod.marketShare) || 0;
 			const envIdx = getEnvIndex(company, 'product', prod.type);
-			let amount = rand(range.min, range.max) * prodMult * (share+0.3) * envIdx;
-			//招募销售和生产工，产品收益增加
-			let staffnum = 0
-			prod.assignedEmployees.forEach(e => {
-				company.employees.forEach(i=>{
-					if (e == i.id && i.position == '销售' && i.status === 'normal') {
-						if(staffnum < 30) staffnum += 2
-					}
-					if (e == i.id && i.position == '生产工' && i.status === 'normal') {
-						if(staffnum < 30) staffnum += 1
-					}
-					if (e == i.id && i.position == '产品经理' && i.status === 'normal') {
-						if(staffnum < 30) staffnum += 2
-					}
-				})
-			});
-			//产品收益增加，最多2.5倍
-			amount = amount * (1+staffnum*0.05)
-			// 销售寒冬：命中后收入 ×0.3
-			if (Math.random() < 0.26) amount *= 0.3;
-			
+			demand = Math.round(demand * prodMult * envIdx);
+			  // ---------- 有效销量 = min(产能, 需求量) ----------
+			  const effectiveSales = Math.min(weeklyCapacity, demand);
+			  // ---------- 销售额 ----------
+			  let amount = round2(effectiveSales * 8000);
 			let weeklySellMoney = amount
 			Object.keys(PRODUCT_TYPE_INFO).forEach(e => {
 				  if(prod.type == e){	
-					amount = amount - amount*(1 - PRODUCT_TYPE_INFO[e].maoli) //扣除毛利的成本
+					amount = amount - (amount*(1 - PRODUCT_TYPE_INFO[e].maoli))*(1-packaging*0.12) //扣除毛利的成本
 				  }
 			  })
             
             amount = round2(amount);
-            prod.weeklyIncome = amount;
+              prod.weeklyDemand = demand;
+              prod.weeklyIncome = amount;
 			prod.weeklySellMoney = weeklySellMoney;
             prod.totalIncome = round2((prod.totalIncome || 0) + amount);
             game.cash = round2((Number(game.cash) || 0) + amount);
@@ -6002,20 +6207,7 @@ createApp({
 			  if (bonusPct > 0) income *= (1 + bonusPct / 100);
 			}
             income = round2(income);
-			// 员工数随盈利波动：极差盈利 → 裁员；超预期盈利 → 扩招
-			const avgProfit = Number(sub.averNetProfit) || 0;
-			if (avgProfit > 0) {
-			  const curEmp = Number(sub.employees) || 0;
-			  if (income < -avgProfit / 4 && curEmp > 0) {
-				const lossPct = rand(0.01, 0.03);
-				const loss = Math.max(1, Math.round(curEmp * lossPct));
-				sub.employees = Math.max(0, curEmp - loss);
-			  } else if (income > avgProfit / 3) {
-				const gainPct = rand(0.01, 0.02);
-				const gain = Math.max(1, Math.round(curEmp * gainPct));
-				sub.employees = curEmp + gain;
-			  }
-			}
+
             sub.weeklyIncome = income;
 			 sub.monthlyRevenue[weekMonth] = round2((sub.monthlyRevenue[weekMonth] || 0) + income);
             // sub.monthRevenueWan = round2((sub.monthRevenueWan || 0) + income);
@@ -6087,6 +6279,19 @@ createApp({
 			  sub._bankrupt = true;
 			  this._pendingNotices.push(`子公司「${sub.name}」已破产清算`);
 			  changed = true;
+			}
+			// 员工数按月随利润波动
+			const avgProfit = Number(sub.averNetProfit) || 0;
+			if (avgProfit > 0) {
+			  const curEmp = Number(sub.employees) || 0;
+			  if (profitWan < -avgProfit / 2 && curEmp > 0) {
+			    const lossPct = rand(0.03, 0.06);
+			    const loss = Math.max(1, Math.round(curEmp * lossPct));
+			    sub.employees = Math.max(0, curEmp - loss);
+			  } else if (profitWan > avgProfit) {
+			    const gain = Math.max(1, Math.round(curEmp * 0.03));
+			    sub.employees = curEmp + gain;
+			  }
 			}
             sub.monthRevenueWan = 0;
             lastMonth = nextMonthStart;
@@ -6739,6 +6944,10 @@ createApp({
           innovation: null,
           innovationFundTotal: 0,
           lastMonthUpdate: fmtMonth(new Date(game.currentDate)),
+		  weeklyCapacity: 0,
+		  weeklyDemand: 0,
+		  equipment: { normalLine: 0, advancedLine: 0, autoLine: 0, robot: 0, packaging: 0 },
+		  equipmentCostTotal: 0,
           status: '研发中',
           weeklyIncome: 0,
           totalIncome: 0,
@@ -6824,6 +7033,57 @@ createApp({
         this.refresh();
         this.showToast(`「${prod.name}」已移除`);
       },
+	  /* ==================== 设备采购 ==================== */
+	  openEquipment(prod) {
+	    if (!prod) return;
+	    if (prod.status !== '销售中') return this.showToast('只有销售中的产品可以采购设备');
+	    this.equipModal = { product: prod, type: 'normalLine', qty: 1 };
+	  },
+	  buyEquipment() {
+	    const modal = this.equipModal;
+	    if (!modal) return;
+	  
+	    const info = equipmentById(modal.type);
+	    if (!info) return this.showToast('请选择设备');
+	  
+	    const qty = Math.floor(Number(modal.qty) || 0);
+	    if (qty <= 0) return this.showToast('购买数量必须大于 0');
+	  
+	    const game = readGame();
+	    const company = normalizeCompany(readCompany());
+	    if (!game || !company) return;
+	  
+	    const target = (company.products || []).find(p => p.id === modal.product.id);
+	    if (!target) return;
+	    if (!target.equipment || typeof target.equipment !== 'object') {
+	      target.equipment = { normalLine: 0, advancedLine: 0, autoLine: 0, robot: 0, packaging: 0 };
+	    }
+	  
+	    const used = equipmentSlotUsed(target, info.slot);
+	    const limit = EQUIPMENT_LIMITS[info.slot] || 0;
+	    const remain = Math.max(0, limit - used);
+	    if (qty > remain) {
+	      return this.showToast(`该槽位最多还能装配 ${remain} 个`);
+	    }
+	  
+	    const cost = info.price * qty;
+	    if (cost > Number(game.cash)) return this.showToast('公司现金不足');
+	  
+	    game.cash = round2(Number(game.cash) - cost);
+	    target.equipment[info.id] = (Number(target.equipment[info.id]) || 0) + qty;
+	    target.equipmentCostTotal = round2((Number(target.equipmentCostTotal) || 0) + cost);
+	  
+	    writeCompany(company);
+	    writeGame(game);
+	    this.refresh();
+	    this.equipModal = {
+	      product: (company.products || []).find(p => p.id === modal.product.id),
+	      type: modal.type,
+	      qty: 1,
+	    };
+	    this.productDetail = (company.products || []).find(p => p.id === modal.product.id);
+	    this.showToast(`已购买 ${qty} 个「${info.name}」，花费 ${(cost / 10000).toFixed(2)} 万元`);
+	  },
 	  toggleProductPause(prod) {
 	    if (!prod) return;
 	    if (prod.status !== '销售中') return this.showToast('只有销售中的产品可以暂停/恢复');
