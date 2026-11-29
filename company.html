@@ -802,7 +802,7 @@
                   @click="projectTypeFilter = t; projectPage = 1">{{ t }}</button>
         </div>
         <div class="grid-cards" style="grid-template-columns: repeat(auto-fill, minmax(300px, 1fr))">
-          <div v-for="p in pagedProjectList" :key="p.name" class="project-card" @click="openProjectDetail(p)">
+          <div v-for="p in displayedProjectList" :key="p.name" class="project-card" @click="openProjectDetail(p)">
             <div class="project-img-wrap">
               <img :src="p.img" :alt="p.name" @error="$event.target.style.display='none'">
               <span class="project-type-tag">{{ p.type }}</span>
@@ -864,13 +864,25 @@
             <span class="pager-info">{{ investmentPage }} / {{ totalInvestmentPages }}</span>
             <button class="speed-btn" :disabled="investmentPage >= totalInvestmentPages" @click="investmentPage++">下一页</button>
           </div>
-          <div v-if="myInvestments.length === 0" class="empty" style="grid-column:1/-1">
-            还没有投资项目，去「项目列表」看看吧
+          <div v-if="displayedProjectList.length === 0" class="empty" style="grid-column:1/-1">
+            暂无可投资项目。招聘「市场」员工并等待每周刷新，或提升市场员工数量以解锁更高金额项目。
           </div>
         </div>
       </template>
     </section>
     <section v-if="tab === 'properties'">
+		<div class="stats" style="margin-bottom:14px">
+		  <div class="stat">
+		    <div class="label">总投资</div>
+		    <div class="value">{{ fmtBig(propertyTotalInvestment) }}</div>
+		    <div class="sub">所有置业资产投资之和</div>
+		  </div>
+		  <div class="stat">
+		    <div class="label">总净利润</div>
+		    <div class="value" :class="pnlClass(propertyTotalProfit)">{{ fmtBigSigned(propertyTotalProfit) }}</div>
+		    <div class="sub">累计收益 − 总投资</div>
+		  </div>
+		</div>
       <div style="margin-bottom:12px;display:flex;align-items:center;gap:12px;flex-wrap:wrap">
         <button class="act" @click="openPropertyForm">＋ 新建地盘</button>
         <span style="font-size:12px;color:#6e7681">共 {{ propertyList.length }} 处置业资产</span>
@@ -892,7 +904,13 @@
             <div class="property-meta">总投资：{{ fmtBig(p.totalCost) }}</div>
             <div class="property-meta">本周营业收入：<span :class="pnlClass(p.weeklyIncome)">{{ fmtBigSigned(p.weeklyIncome) }}</span></div>
             <div class="property-meta">总营业收入：<span :class="pnlClass(p.totalIncome)">{{ fmtBigSigned(p.totalIncome) }}</span></div>
-            <div class="property-meta" v-if="p.rentMode === 'rent' && p.status !== '建设中'">
+            <div class="property-meta">
+              净利润：
+              <span :class="pnlClass((p.totalIncome || 0) - (p.totalCost || 0))">
+                {{ fmtBigSigned((p.totalIncome || 0) - (p.totalCost || 0)) }}
+              </span>
+            </div>
+			<div class="property-meta" v-if="p.rentMode === 'rent' && p.status !== '建设中'">
               租户：{{ (p.tenants || []).length }} / {{ Math.floor((p.area || 0) / (PROPERTY_RENT_MODES[p.type]?.areaPerTenant || 1)) }}
             </div>
             <div class="property-meta" v-if="p.rentMode === 'sale' && p.status !== '建设中'">
@@ -1843,6 +1861,20 @@
         </div>
         <button class="act" style="width:100%" @click="repaySubsidiary">偿还负债</button>
       </div>
+	  <div style="margin-top:14px;border-top:1px solid #21262d;padding-top:12px">
+	    <div class="form-item">
+	      <label>母公司投资（万元，直接增加子公司净资产）</label>
+	      <div style="display:flex;gap:8px">
+	        <input v-model.number="subInvestInput" type="number" min="1" step="1"
+	               style="flex:1;background:#0d1117;border:1px solid #2b3444;color:#e6edf3;border-radius:8px;padding:10px 12px;font-size:14px">
+	        <button class="act" @click="investSubsidiary">投资</button>
+	      </div>
+	    </div>
+	    <div class="row">
+	      <span>累计母公司投资</span>
+	      <span>{{ subsidiaryDetail.parentInvestmentWan || 0 }} 万元</span>
+	    </div>
+	  </div>
       <div style="margin-top:14px;font-size:13px;color:#8b949e">子公司财报</div>
       <div class="table-wrap" style="margin-top:8px">
         <table>
@@ -3520,7 +3552,7 @@ const STAFF_POSITIONS = [
   { name: '会计',       weight: 5, minSalary: 7000,  maxSalary: 12000 },
   { name: '出纳',       weight: 5, minSalary: 5500,  maxSalary: 8500  },
   { name: '财务助理',   weight: 5, minSalary: 5500,  maxSalary: 8000  },
-  { name: '生产工',     weight: 8, minSalary: 4000,  maxSalary: 6000  },
+  { name: '生产工',     weight: 6, minSalary: 4000,  maxSalary: 6000  },
   { name: '研发工程师', weight: 5, minSalary: 21000, maxSalary: 26000 },
   { name: '运营',       weight: 5, minSalary: 11000,  maxSalary: 15000 },
   { name: '销售',       weight: 8, minSalary: 6000,  maxSalary: 11000 },
@@ -3528,9 +3560,10 @@ const STAFF_POSITIONS = [
   { name: '测试工程师', weight: 5, minSalary: 6000,  maxSalary: 9000 },
   { name: '秘书',       weight: 5, minSalary: 6000,  maxSalary: 10000  },
   { name: '文员',       weight: 5, minSalary: 4500,  maxSalary: 7000  },
-  { name: '项目经理',   weight: 5, minSalary: 10000, maxSalary: 15000 },
+  { name: '项目经理',   weight: 5, minSalary: 15000, maxSalary: 20000 },
   { name: '前台',       weight: 3, minSalary: 4500,  maxSalary: 6500  },
-  { name: '交易员',     weight: 8, minSalary: 10000, maxSalary: 15000 },
+  { name: '交易员',     weight: 5, minSalary: 10000, maxSalary: 15000 },
+  { name: '市场', weight: 5, minSalary: 6000, maxSalary: 9000 },
 ];
 const HEADSHOT_POOL = {
   '中年男': [
@@ -3955,6 +3988,8 @@ function normalizeCompany(company) {
 	if (a.secretaryId == null) a.secretaryId = null;
     if (a.monthRevenueWan == null) a.monthRevenueWan = 0;
     if (a.totalProfitWan == null) a.totalProfitWan = 0;
+	if (a.parentInvestmentWan == null) a.parentInvestmentWan = 0;
+	if (a.parentInvestmentThisMonth == null) a.parentInvestmentThisMonth = 0;
   });
     company.products.forEach(p => {
       if (p.weeklyIncome == null) p.weeklyIncome = 0;
@@ -3979,6 +4014,15 @@ function normalizeCompany(company) {
       }
       if (p.marketShare == null) p.marketShare = calcMarketShare(p);
     });
+	if (!company.marketProjectRefresh) {
+	  company.marketProjectRefresh = { lastDate: null, ids: [] };
+	}
+	if (!Array.isArray(company.marketProjectRefresh.ids)) {
+	  company.marketProjectRefresh.ids = [];
+	}
+	if (company.marketProjectRefresh.lastDate === undefined) {
+	  company.marketProjectRefresh.lastDate = null;
+	}
 	// 清理已被删除员工的引用（解雇 / 主动离职后自动失效）
 	const empIds = new Set((company.employees || []).map(e => e.id));
 	company.products.forEach(p => {
@@ -4315,6 +4359,7 @@ createApp({
 	  showSalaryOpt: true,
     subReportPage: 1,
     innovModal: null,   // { product, engineers: [], fund: 100 }
+	subInvestInput: 0,
 	  productType: {
 	    '食品饮料':         { color: '#3fd07c',maoli: 0.23, tech: false },
 	    '建筑建材':         { color: '#d29922',maoli: 0.37, tech: false },
@@ -4459,6 +4504,16 @@ createApp({
       const info = PROPERTY_RENT_MODES[this.propertyForm.type];
       return info ? info.mode : 'scenery';
     },
+	propertyTotalInvestment() {
+	  return round2((this.company?.properties || []).reduce(
+	    (s, p) => s + (Number(p.totalCost) || 0), 0
+	  ));
+	},
+	propertyTotalProfit() {
+	  return round2((this.company?.properties || []).reduce(
+	    (s, p) => s + (Number(p.totalIncome) || 0) - (Number(p.totalCost) || 0), 0
+	  ));
+	},
     propertyDetailMaxRent() {
       if (!this.propertyDetail) return 0;
       return calcMaxRent(this.propertyDetail);
@@ -4511,6 +4566,18 @@ createApp({
         return false;
       });
     },
+	marketStaffCount() {
+	  return (this.company?.employees || []).filter(
+	    e => e.type === 'staff' && e.position === '市场'
+	  ).length;
+	},
+	displayedProjectList() {
+	  if (!this.company) return [];
+	  const ids = this.company.marketProjectRefresh?.ids || [];
+	  const map = {};
+	  projectList.forEach(p => { map[p.name] = p; });
+	  return ids.map(id => map[id]).filter(Boolean);
+	},
     totalSalary() {
       return this.company ? this.company.employees.reduce((s, e) => s + e.salary, 0) : 0;
     },
@@ -4657,8 +4724,9 @@ createApp({
       return Array.from(new Set(this.projectList.map(p => p.type)));
     },
     filteredProjectList() {
-      if (!this.projectTypeFilter) return this.projectList;
-      return this.projectList.filter(p => p.type === this.projectTypeFilter);
+      const base = this.displayedProjectList;
+      if (!this.projectTypeFilter) return base;
+      return base.filter(p => p.type === this.projectTypeFilter);
     },
     projectNetProfit() {
       if (!this.company) return 0;
@@ -4698,7 +4766,7 @@ createApp({
         { name: '投资项目净利润', value: this.projectNetProfit },
         { name: '高管收益总和', value: this.managerTotalIncome },
         { name: '股票投资收益', value: this.stockTotalProfit },
-        { name: '置业资产收益', value: this.propertyTotalIncome },
+        { name: '置业总净利润',   value: this.propertyTotalProfit },
         { name: '产品净利润', value: this.productNetProfit },
 		{ name: '子公司净利润',   value: round2(this.subsidiaryTotalProfit * 10000) },
 		{ name: '金融业务收入',   value: round2(this.financeTotalInterest * 10000) },
@@ -5180,6 +5248,7 @@ createApp({
         this._pendingNotices = [];
 
         if (company) {
+			if (this.refreshMarketProjectsIfNeeded(company, game)) companyDirty = true;
           // 环境变更优先于所有结算：先切换环境，同一天的结算用新环境
           if (!this._skipEnvChange) {
             if (this.checkMarketEnvChange(company, game)) { companyDirty = true; }
@@ -5436,16 +5505,21 @@ createApp({
             const projectType = inv.type || proj.type;
             const mult = getMarketMultiplier(company, 'project', projectType);
             const amount = Math.round(rand(lo, hi) * mult);
-
-            let cashAmount = amount;
+			// 项目经理加成：每位 +7%
+			const pmCount = (inv.assignedEmployees || []).filter(id => {
+			  const emp = (company.employees || []).find(e => e.id === id);
+			  return emp && emp.position === '项目经理';
+			}).length;
+			const finalAmount = Math.round(amount * (1 + pmCount * 0.07));
+            let cashAmount = finalAmount;
             if (Math.random() < 0.20) {                                     // 20% 坏账
-              const badAmount = Math.round(amount * rand(0.5, 0.7));        // 坏账 50%~70%
-              cashAmount = amount - badAmount;
+              const badAmount = Math.round(finalAmount * rand(0.5, 0.7));        // 坏账 50%~70%
+              cashAmount = finalAmount - badAmount;
               company.receivables.balance = round2((company.receivables.balance || 0) + badAmount);
             }
 
             inv.lastWeekIncome = cashAmount;
-            inv.totalIncome = round2((inv.totalIncome || 0) + amount);
+            inv.totalIncome = round2((inv.totalIncome || 0) + finalAmount);
             totalSettled += cashAmount;
 
             lastSettle.setDate(lastSettle.getDate() + 7);
@@ -5976,7 +6050,9 @@ createApp({
             //子公司营业成本
             const opCostWan = round2((sub.averNetProfit || 0) * rand(0.1, 0.2));
             const costWan = round2(salaryWan + opCostWan);
-           const profitWan = round2(revenue - costWan);
+           const parentInvest = round2(sub.parentInvestmentThisMonth || 0);
+           const profitWan = round2(revenue - costWan - parentInvest);
+           sub.parentInvestmentThisMonth = 0;
             const rate = Math.min(1, Math.max(0, Number(sub.dividendRate) || 0));
 
             let dividendWan = 0;
@@ -6603,6 +6679,7 @@ createApp({
 		    Object.keys(PROPERTY_TYPES).forEach(t => { e.property[t] = randomEnvIndex(); });
 		    return e;
 		  })(),
+		  marketProjectRefresh: { lastDate: null, ids: [] },
         };
 
         writeCompany(company);
@@ -6944,7 +7021,7 @@ createApp({
             const vacant = Math.max(0, maxT - (target.tenants || []).length);
             let add = 0;
             if (wan >= 100) {
-              const base = (wan - 100) / 400 * 10;          // 100万→0，500万→10
+              const base = (wan - 100) / 200 * 12;          // 100万→0，500万→24
               const heatFactor = 0.6 + heat * 0.4;           // 0.68~1.08
               add = Math.round(base * heatFactor * rand(0.5, 1.0));
             }
@@ -6957,7 +7034,7 @@ createApp({
 			  const remaining = Math.max(0, totalUnits - (Number(target.buyersCount) || 0));
 			  let add = 0;
 			  if (wan >= 100) {
-				const base = (wan - 100) / 400 * 8;            // 住宅转化率略低：500万→8
+				const base = (wan - 100) / 200 * 10;            // 住宅转化率略低：500万→20
 				const heatFactor = 0.6 + heat * 0.4;
 				add = Math.round(base * heatFactor * rand(0.5, 1.0));
 			  }
@@ -7751,6 +7828,8 @@ createApp({
         dividendRate: 0.8,
         lastDividendWan: 0,
 		consecutiveNegMonths: 0,
+		parentInvestmentWan: 0,
+		parentInvestmentThisMonth: 0,
       });
 
       writeCompany(company);
@@ -7760,9 +7839,10 @@ createApp({
       this.showToast(`成功收购「${item.name}」，支付 ${priceWan} 万元`);
     },
     openSubsidiaryDetail(sub) {
-       this.subsidiaryDetail = sub;
-        this.subRepayInput = 0;
-        this.subReportPage = 1;
+        this.subsidiaryDetail = sub;
+         this.subRepayInput = 0;
+         this.subInvestInput = 0;
+         this.subReportPage = 1;
     },
     repaySubsidiary() {
       const sub = this.subsidiaryDetail;
@@ -8062,6 +8142,76 @@ createApp({
     this.innovModal = null;
     this.refresh();
     this.showToast(`「${target.name}」开始创新研发，预计 ${fmtDate(endDate)} 出结果`);
+  },
+  /** 项目金额所需最低市场员工数 */
+  minMarketStaffForProject(priceWan) {
+    const p = Number(priceWan) || 0;
+    if (p >= 1000) {
+      const extra = Math.floor((p - 1000) / 500);
+      return 8 + extra;
+    }
+    if (p >= 500) return 5;
+    return 0;
+  },
+  
+  /** 每周刷新可投资项目列表 */
+  refreshMarketProjectsIfNeeded(company, game) {
+    const currentDate = new Date(game.currentDate);
+    const last = company.marketProjectRefresh?.lastDate;
+    if (last) {
+      const lastD = new Date(last);
+      if (!isNaN(lastD.getTime()) && dayDiff(lastD, currentDate) < 7) return false;
+    }
+  
+    const staffCount = (company.employees || []).filter(
+      e => e.type === 'staff' && e.position === '市场'
+    ).length;
+  
+    const eligible = projectList.filter(p =>
+      staffCount >= this.minMarketStaffForProject(p.price)
+    );
+  
+    const maxPick = Math.min(staffCount, eligible.length);
+    const pickCount = maxPick > 0 ? randInt(0, maxPick) : 0;
+  
+    const shuffled = [...eligible].sort(() => Math.random() - 0.5);
+    const picked = shuffled.slice(0, pickCount).map(p => p.name);
+  
+    company.marketProjectRefresh = {
+      lastDate: fmtDate(currentDate),
+      ids: picked,
+    };
+    return true;
+  },
+  investSubsidiary() {
+    const sub = this.subsidiaryDetail;
+    if (!sub) return;
+    const wan = Number(this.subInvestInput) || 0;
+    if (!Number.isInteger(wan) || wan <= 0) {
+      return this.showToast('请输入正整数金额（万元）');
+    }
+  
+    const game = readGame();
+    const company = normalizeCompany(readCompany());
+    if (!game || !company) return;
+  
+    const target = (company.acquisitions || []).find(a => a.id === sub.id);
+    if (!target) return;
+  
+    const cost = wan * 10000;
+    if (cost > Number(game.cash)) return this.showToast('公司现金不足');
+  
+    game.cash = round2(Number(game.cash) - cost);
+    target.currentAssets = round2((target.currentAssets || 0) + wan);
+    target.parentInvestmentWan = round2((target.parentInvestmentWan || 0) + wan);
+    target.parentInvestmentThisMonth = round2((target.parentInvestmentThisMonth || 0) + wan);
+  
+    writeCompany(company);
+    writeGame(game);
+    this.subInvestInput = 0;
+    this.refresh();
+    this.subsidiaryDetail = (company.acquisitions || []).find(a => a.id === sub.id);
+    this.showToast(`已向「${target.name}」投资 ${wan} 万元`);
   },
 	productTypeChange(type) {
 
