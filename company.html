@@ -5936,6 +5936,9 @@ createApp({
 			  const emp = (company.employees || []).find(e => e.id === id);
 			  return emp && emp.position === '生产工' && emp.status === 'normal';
 			}).length;
+        const eq2 = prod.equipment || {}
+				const packaging =  Number(eq2.packaging)       || 0;
+
 			  // ---------- 本周产能：生产工 ≥ 6 才有产能 ----------
 			  let weeklyCapacity = 0;
 			  if (workers >= 6) {
@@ -5944,7 +5947,6 @@ createApp({
 			    const advancedLine = Number(eq.advancedLine) || 0;
 			    const autoLine     = Number(eq.autoLine)     || 0;
 			    const robot        = Number(eq.robot)        || 0;
-				const packaging =  Number(eq.packaging)       || 0;
 			    const workerProductivity = 1 + normalLine * 1 + advancedLine * 2;
 			    const independentProductivity = autoLine * 35 + robot * 2;
 			  
@@ -5974,7 +5976,6 @@ createApp({
 			    demand = Math.round(demand * (1 + salesBoost));
 			   // 销售寒冬：需求量 × 0.3
 			    if (Math.random() < 0.27) demand = Math.round(demand * 0.3);
-				
 				
             // 产品运营费
             const opFee = Math.round(15000 + weeklyCapacity * 2000);
