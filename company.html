@@ -805,10 +805,11 @@
         <div class="grid-cards" style="grid-template-columns: repeat(auto-fill, minmax(300px, 1fr))">
           <div v-for="p in displayedProjectList" :key="p.name" class="project-card" @click="openProjectDetail(p)">
             <div class="project-img-wrap">
-              <img :src="p.img" :alt="p.name" @error="$event.target.style.display='none'">
-              <span class="project-type-tag">{{ p.type }}</span>
-              <span v-if="p.needAd" class="ad-tag">可投放广告</span>
-              <span v-if="isProjectInvested(p.name)" class="invested-tag">已投资</span>
+              <img v-if="b.productType && PRODUCT_IMAGE_POOL[b.productType] && PRODUCT_IMAGE_POOL[b.productType].length"
+                  :src="PRODUCT_IMAGE_POOL[b.productType][0]"
+                  :alt="b.productType"
+                  @error="$event.target.style.display='none'">
+              <span class="project-type-tag">{{ b.productName || b.productType }}</span>
             </div>
             <div class="project-body">
               <div class="project-name">{{ p.name }}</div>
@@ -982,7 +983,7 @@
             <div class="product-meta" v-if="p.status === '研发中'">研发周期：{{ p.rndDays }} 天</div>
             <div class="product-meta">本周销售额：<span :class="pnlClass(p.weeklyIncome)">{{ fmtBigSigned(p.weeklySellMoney) }}</span></div>
             <div class="product-meta">本周运营费：<span class="down">{{ fmtBig(p.weeklyOperationFee || 0) }}</span></div>
-            <div class="product-meta">产品成本：<span class="down">{{ fmtBig((p.weeklySellMoney*(1 - productType[p.type].maoli))*(1-p.equipment.packaging*0.12) || 0) }}</span></div>
+            <div class="product-meta">产品成本：<span class="down">{{ fmtBig(p.cost || 0) }}</span></div>
             <div class="product-meta">运营人员：{{ activeAssignedCount(p) }} 人</div>
 			<div class="product-meta">
 			  供需比：{{ (p.weeklyDemand || 0) > 0 ? ((p.weeklyCapacity || 0) / p.weeklyDemand).toFixed(2) : '—' }}
@@ -1204,14 +1205,14 @@
         <table>
           <thead>
             <tr>
-              <th>项目名称</th><th>类型</th><th>合同金额</th><th>采购数量</th>
+              <th>项目名称</th><th>产品</th><th>合同金额</th><th>采购数量</th>
               <th>截止日期</th><th>状态</th><th>操作</th>
             </tr>
           </thead>
           <tbody>
             <tr v-for="o in pagedOrderWonList" :key="o.id">
               <td>{{ o.name }}</td>
-              <td>{{ o.productType }}</td>
+              <td>{{ o.productName || o.productType }}</td>
               <td class="num">{{ fmtBig(o.amount) }}</td>
               <td class="num">{{ o.qty }} 件</td>
               <td>{{ o.deadline }}</td>
@@ -1742,7 +1743,7 @@
       <div class="row"><span>研发投入</span><span>{{ fmtBig((productDetail.investWan || 0) * 10000) }}</span></div>
       <div class="row" v-if="productDetail.extraInvestWan"><span>追加投资</span><span>{{ productDetail.extraInvestWan }} 万元</span></div>
       <div class="row"><span>广告投入</span><span>{{ productDetail.adFeeWan || 0 }} 万元</span></div>
-	  <div class="row"><span>产品成本</span><span class="down">{{ fmtBig(productDetail.weeklySellMoney*(1 - productType[productDetail.type].maoli) || 0) }}</span></div>
+	  <div class="row"><span>产品成本</span><span class="down">{{ fmtBig(productDetail.cost || 0) }}</span></div>
       <div class="row"><span>本周运营费</span><span class="down">{{ fmtBig(productDetail.weeklyOperationFee || 0) }}</span></div>
       <div style="font-size:11px;color:#6e7681;margin-top:6px;line-height:1.6;text-align: right;">每有1位【运营】员工，减少运营成本10%(最多80%)</div>
 		<div class="row"><span>状态</span><span>{{ productDetail.paused ? '暂停生产' : productDetail.status }}</span></div>      
@@ -1970,17 +1971,18 @@
       <div class="table-wrap">
         <table>
           <thead>
-            <tr><th>产品类型</th><th>存货量</th><th>厂房租金</th><th>管理费</th></tr>
+            <tr><th>产品名称</th><th>产品类型</th><th>存货量</th><th>厂房租金</th><th>管理费</th></tr>
           </thead>
           <tbody>
-            <tr v-for="item in inventoryList" :key="item.type">
-              <td>{{ item.type }}</td>
+            <tr v-for="item in inventoryList" :key="item.name">
+              <td>{{ item.name }}</td>
+              <td class="code">{{ item.type }}</td>
               <td class="num">{{ item.stock }}</td>
               <td class="num down">{{ fmtBig(item.rent) }}</td>
               <td class="num down">{{ fmtBig(item.fee) }}</td>
             </tr>
             <tr v-if="inventoryList.length === 0">
-              <td colspan="4" class="empty">暂无库存</td>
+              <td colspan="5" class="empty">暂无库存</td>
             </tr>
           </tbody>
         </table>
@@ -3886,12 +3888,12 @@ function orderQtyRange(unit) {
 
 /** 生成一个投标项目；公司没有产品时返回 null */
 function genBidProject(company) {
-  const types = [...new Set((company.products || []).map(p => p.type))];
-  if (types.length === 0) return null;
+  const products = (company.products || []).filter(p => p.name);
+  if (products.length === 0) return null;
 
   const city = ORDER_CITIES[randInt(0, ORDER_CITIES.length - 1)];
   const unit = ORDER_UNITS[randInt(0, ORDER_UNITS.length - 1)];
-  const productType = types[randInt(0, types.length - 1)];
+  const product = products[randInt(0, products.length - 1)];
 
   const [minQ, maxQ] = orderQtyRange(unit);
   const qty = randInt(minQ, maxQ);
@@ -3902,8 +3904,10 @@ function genBidProject(company) {
 
   return {
     id: 'BID' + Date.now() + '_' + Math.floor(Math.random() * 100000),
-    name: `${city}${unit}${productType}采购项目`,
-    city, unit, productType,
+    name: `${city}${unit}${product.name}采购项目`,
+    city, unit,
+    productName: product.name,
+    productType: product.type,
     qty, amount, days,
   };
 }
@@ -4337,6 +4341,15 @@ function normalizeCompany(company) {
     if (company.productInventoryCost.fee == null)  company.productInventoryCost.fee = 0;
     if (company.productInventoryCost.lastMonth === undefined) company.productInventoryCost.lastMonth = null;
     });
+    // 一次性迁移：库存改为按产品名称区分，旧库存与旧订单清空
+    if (company.stockNameMigration !== true) {
+      (company.products || []).forEach(p => { p.inventory = 0; });
+      if (company.orderBusiness) {
+        company.orderBusiness.bidList = [];
+        company.orderBusiness.wonList = [];
+      }
+      company.stockNameMigration = true;
+    }
 	if (!company.marketProjectRefresh) {
 	  company.marketProjectRefresh = { lastDate: null, ids: [] };
 	}
@@ -5027,21 +5040,23 @@ createApp({
     },
     inventoryList() {
       if (!this.company) return [];
-      const byType = {};
+      const byName = {};
       (this.company.products || []).forEach(p => {
-        if ((p.inventory || 0) > 0) {
-          byType[p.type] = (byType[p.type] || 0) + p.inventory;
+        if ((Number(p.inventory) || 0) > 0) {
+          const key = p.name;
+          if (!byName[key]) {
+            byName[key] = { name: p.name, type: p.type, stock: 0 };
+          }
+          byName[key].stock += Number(p.inventory) || 0;
         }
       });
-      return Object.keys(byType).map(type => {
-        const stock = byType[type];
-        return {
-          type,
-          stock,
-          rent: calcInventoryRent(stock),
-          fee: calcInventoryFee(stock),
-        };
-      }).sort((a, b) => b.stock - a.stock);
+      return Object.values(byName).map(item => ({
+        name: item.name,
+        type: item.type,
+        stock: item.stock,
+        rent: calcInventoryRent(item.stock),
+        fee: calcInventoryFee(item.stock),
+      })).sort((a, b) => b.stock - a.stock);
     },
     inventoryTotalCost() {
       const c = this.company?.productInventoryCost;
@@ -6246,7 +6261,7 @@ createApp({
 			    const workerProductivity = 1 + normalLine * 1 + advancedLine * 2;
 			    const independentProductivity = autoLine * 35 + robot * 2;
 			  
-			    weeklyCapacity = 7 * (5 + workers * workerProductivity + independentProductivity);
+			    weeklyCapacity = 7 * (Math.round((0 + Math.random() * 5)) + workers * workerProductivity + independentProductivity);
 			  }
 			  // ---------- 需求量：每周重新随机 ----------
 			  const investWan = (Number(prod.investWan) || 0) + (Number(prod.extraInvestWan) || 0);
@@ -6311,9 +6326,15 @@ createApp({
 
             let amount = round2(effectiveSales * 8000);
             let weeklySellMoney = amount
+            let chengben = 0
             Object.keys(PRODUCT_TYPE_INFO).forEach(e => {
                 if(prod.type == e){	
-                amount = amount - (amount*(1 - PRODUCT_TYPE_INFO[e].maoli))*(1-packaging*0.12) //扣除毛利的成本
+                  amount = amount - (amount*(1 - PRODUCT_TYPE_INFO[e].maoli))*(1-packaging*0.12) //扣除毛利的成本
+                  chengben = (amount*(1 - PRODUCT_TYPE_INFO[e].maoli))*(1-packaging*0.12)
+                  if (addInventory > 0) { //厂房的货也要扣除生产成本
+                    chengben = (round2(addInventory * 8000)*(1 - PRODUCT_TYPE_INFO[e].maoli))*(1-packaging*0.12)
+                    game.cash = round2((Number(game.cash) || 0) - chengben);
+                  }
                 }
               })
             
@@ -6321,7 +6342,8 @@ createApp({
             prod.weeklyCapacity = weeklyCapacity;
               prod.weeklyDemand = demand;
               prod.weeklyIncome = amount;
-			prod.weeklySellMoney = weeklySellMoney;
+              prod.weeklySellMoney = weeklySellMoney;
+              prod.cost = chengben
             prod.totalIncome = round2((prod.totalIncome || 0) + amount);
             game.cash = round2((Number(game.cash) || 0) + amount);
 
@@ -6341,17 +6363,18 @@ createApp({
           if (pic.lastMonth === currentMonth) return false;
 
           // 按产品类型汇总库存
-          const byType = {};
+          const byName = {};
           (company.products || []).forEach(p => {
             if ((Number(p.inventory) || 0) > 0) {
-              byType[p.type] = (byType[p.type] || 0) + (Number(p.inventory) || 0);
+              const key = p.name;
+              byName[key] = (byName[key] || 0) + (Number(p.inventory) || 0);
             }
           });
 
           let totalRent = 0;
           let totalFee = 0;
-          Object.keys(byType).forEach(type => {
-            const stock = byType[type];
+          Object.keys(byName).forEach(name => {
+            const stock = byName[name];
             totalRent += calcInventoryRent(stock);
             totalFee  += calcInventoryFee(stock);
           });
@@ -6360,9 +6383,6 @@ createApp({
             game.cash = round2((Number(game.cash) || 0) - totalRent - totalFee);
             pic.rent = round2((Number(pic.rent) || 0) + totalRent);
             pic.fee  = round2((Number(pic.fee)  || 0) + totalFee);
-            this._pendingNotices.push(
-              `产品库存月度成本：厂房租金 ${(totalRent / 10000).toFixed(2)} 万，管理费 ${(totalFee / 10000).toFixed(2)} 万`
-            );
           }
 
           pic.lastMonth = currentMonth;
@@ -8907,13 +8927,13 @@ deliverOrder(order) {
   if (!target) return this.showToast('订单不存在');
   if (target.status !== 'pending') return this.showToast('该订单已结束');
 
-  const type = target.productType;
+  const name = target.productName || target.productType;
   const need = Number(target.qty) || 0;
-  const products = (company.products || []).filter(p => p.type === type);
+  const products = (company.products || []).filter(p => p.name === name);
   const totalStock = products.reduce((s, p) => s + (Number(p.inventory) || 0), 0);
 
   if (totalStock < need) {
-    return this.showToast(`${type} 库存不足，需要 ${need} 件，当前 ${totalStock} 件`);
+    return this.showToast(`「${name}」库存不足，需要 ${need} 件，当前 ${totalStock} 件`);
   }
 
   let remain = need;
