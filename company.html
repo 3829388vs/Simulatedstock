@@ -354,6 +354,17 @@
     border: 1px solid rgba(210,153,34,.4);
     font-weight: 600;
   }
+  .order-name {
+    max-width: 220px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  @media (max-width: 768px) {
+    .order-name {
+      max-width: 140px;
+    }
+  }
   /* ---------- 移动端 ---------- */
   @media (max-width: 768px) {
     #app { padding: 10px 10px calc(40px + env(safe-area-inset-bottom, 0px)); }
@@ -1210,7 +1221,7 @@
           </thead>
           <tbody>
             <tr v-for="o in pagedOrderWonList" :key="o.id">
-              <td>{{ o.name }}</td>
+              <td class="order-name" :title="o.name">{{ o.name }}</td>
               <td>{{ o.productName || o.productType }}</td>
               <td class="num">{{ fmtBig(o.amount) }}</td>
               <td class="num">{{ o.qty }} 件</td>
@@ -1970,7 +1981,7 @@
       <div class="table-wrap">
         <table>
           <thead>
-            <tr><th>产品名称</th><th>产品类型</th><th>存货量</th><th>厂房租金</th><th>管理费</th></tr>
+            <tr><th>产品名称</th><th>产品类型</th><th>存货量</th><th>厂房租金</th><th>管理费</th><th>操作</th></tr>
           </thead>
           <tbody>
             <tr v-for="item in inventoryList" :key="item.name">
@@ -1979,9 +1990,13 @@
               <td class="num">{{ item.stock }}</td>
               <td class="num down">{{ fmtBig(item.rent) }}</td>
               <td class="num down">{{ fmtBig(item.fee) }}</td>
+              <td>
+                <button class="act sell" style="padding:3px 10px;font-size:12px"
+                        @click="clearInventory(item.name)">清空库存</button>
+              </td>
             </tr>
             <tr v-if="inventoryList.length === 0">
-              <td colspan="5" class="empty">暂无库存</td>
+              <td colspan="6" class="empty">暂无库存</td>
             </tr>
           </tbody>
         </table>
@@ -4088,7 +4103,7 @@ function calcRentDecreaseAdd(prop, oldRent, newRent) {
 }
 
 function makeTenant(prop, startMonth) {
-  const months = randInt(1, 7);
+  const months = randInt(6, 18);
   return {
     id: 'T' + Date.now() + '_' + Math.floor(Math.random() * 100000),
     startMonth,
@@ -7459,6 +7474,25 @@ createApp({
 	    this.productDetail = (company.products || []).find(p => p.id === modal.product.id);
 	    this.showToast(`已购买 ${qty} 个「${info.name}」，花费 ${(cost / 10000).toFixed(2)} 万元`);
 	  },
+	  clearInventory(productName) {
+	    if (!productName) return;
+	    if (!confirm(`确定清空「${productName}」的全部库存？清空后库存直接丢弃，不产生任何收入。`)) return;
+	  
+	    const company = normalizeCompany(readCompany());
+	    if (!company) return;
+	  
+	    let cleared = 0;
+	    (company.products || []).forEach(p => {
+	      if (p.name === productName && (Number(p.inventory) || 0) > 0) {
+	        cleared += Number(p.inventory) || 0;
+	        p.inventory = 0;
+	      }
+	    });
+	  
+	    writeCompany(company);
+	    this.refresh();
+	    this.showToast(`已清空「${productName}」库存 ${cleared} 件`);
+	  },
 	  toggleProductPause(prod) {
 	    if (!prod) return;
 	    if (prod.status !== '销售中') return this.showToast('只有销售中的产品可以暂停/恢复');
@@ -8892,11 +8926,11 @@ bidOrder(bid) {
     deliveredQty: 0,
     status: 'pending',
   });
-  // 已中标列表最多保留 30 条，超出删掉最早的
-  if (company.orderBusiness.wonList.length > 30) {
+  // 已中标列表最多保留 90 条，超出删掉最早的
+  if (company.orderBusiness.wonList.length > 100) {
     company.orderBusiness.wonList = company.orderBusiness.wonList
       .sort((a, b) => (a.wonDate || '').localeCompare(b.wonDate || ''))
-      .slice(-30);
+      .slice(-100);
   }
   company.orderBusiness.bidList = company.orderBusiness.bidList.filter(b => b.id !== target.id);
 
