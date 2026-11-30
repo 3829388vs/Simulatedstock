@@ -469,6 +469,7 @@
       <button :class="{ active: tab === 'acquisitions' }" @click="tab = 'acquisitions'">企业收购</button>
       <button :class="{ active: tab === 'subsidiaries' }" @click="tab = 'subsidiaries'">子公司</button>
 	  <button :class="{ active: tab === 'finance-biz' }" @click="tab = 'finance-biz'">金融业务</button>
+    <button :class="{ active: tab === 'orders' }" @click="tab = 'orders'">订单</button>
     </nav>
 
     <!-- ============ 公司概况 ============ -->
@@ -953,6 +954,7 @@
 
       <div style="margin-bottom:12px;display:flex;align-items:center;gap:12px;flex-wrap:wrap">
         <button class="act" @click="openProductForm">＋ 立项研发</button>
+        <button class="act" style="margin-left:8px" @click="showInventory = true">📦 产品库存</button>
         <span style="font-size:12px;color:#6e7681">共 {{ productList.length }} 个产品</span>
       </div>
 
@@ -1148,6 +1150,98 @@
 	    </div>
 	  </div>
 	</section>
+  <section v-if="tab === 'orders'">
+    <div class="tabs" style="margin-top:0">
+      <button :class="{ active: orderView === 'bids' }" @click="orderView = 'bids'">项目投标</button>
+      <button :class="{ active: orderView === 'won' }" @click="orderView = 'won'">已中标的项目</button>
+    </div>
+
+    <!-- 项目投标 -->
+    <template v-if="orderView === 'bids'">
+      <div style="margin-bottom:12px;font-size:12px;color:#6e7681">
+        每周刷新一次投标项目，数量上限受市场员工加成：每位市场 +1、每位市场经理 +2，最高 20。当前上限 {{ orderMaxBidCount }}。
+      </div>
+      <div class="grid-cards" style="grid-template-columns: repeat(auto-fill, minmax(300px, 1fr))">
+        <div v-for="b in orderBidList" :key="b.id" class="project-card" style="cursor:default">
+          <div class="project-img-wrap">
+            <img v-if="b.productType && PRODUCT_IMAGE_POOL[b.productType] && PRODUCT_IMAGE_POOL[b.productType].length"
+                :src="PRODUCT_IMAGE_POOL[b.productType][0]"
+                :alt="b.productType"
+                @error="$event.target.style.display='none'">
+            <span class="project-type-tag">{{ b.productType }}</span>
+          </div>
+          <div class="project-body">
+            <div class="project-name">{{ b.name }}</div>
+            <div class="project-meta">招标金额：{{ fmtBig(b.amount) }}</div>
+            <div class="project-meta">采购数量：{{ b.qty }} 件</div>
+            <div class="project-meta">合同期限：{{ b.days }} 天</div>
+            <div style="margin-top:8px">
+              <button class="act" @click="bidOrder(b)">投标</button>
+            </div>
+          </div>
+        </div>
+        <div v-if="orderBidList.length === 0" class="empty" style="grid-column:1/-1">
+          暂无可投标项目。公司需有产品，并等待每周刷新；招聘市场 / 市场经理可提高可投标数量上限。
+        </div>
+      </div>
+    </template>
+
+    <!-- 已中标 -->
+    <template v-if="orderView === 'won'">
+      <div class="stats" style="margin-bottom:14px">
+        <div class="stat">
+          <div class="label">已中标项目数</div>
+          <div class="value">{{ orderWonList.length }}</div>
+        </div>
+        <div class="stat">
+          <div class="label">项目利润</div>
+          <div class="value" :class="pnlClass(orderTotalProfit)">{{ fmtBigSigned(orderTotalProfit) }}</div>
+          <div class="sub">已交付合同金额 − 违约金</div>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>项目名称</th><th>类型</th><th>合同金额</th><th>采购数量</th>
+              <th>截止日期</th><th>状态</th><th>操作</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="o in pagedOrderWonList" :key="o.id">
+              <td>{{ o.name }}</td>
+              <td>{{ o.productType }}</td>
+              <td class="num">{{ fmtBig(o.amount) }}</td>
+              <td class="num">{{ o.qty }} 件</td>
+              <td>{{ o.deadline }}</td>
+              <td>
+                <span v-if="o.status === 'pending'" class="badge badge-open">未交付</span>
+                <span v-else-if="o.status === 'delivered'" class="badge badge-closed">已交付</span>
+                <span v-else class="badge" style="background:rgba(245,72,77,.15);color:#ff5c5c;border:1px solid rgba(245,72,77,.35)">已违约</span>
+              </td>
+              <td>
+                <button v-if="o.status === 'pending'"
+                        class="act" style="padding:4px 12px;font-size:12px"
+                        @click="deliverOrder(o)">交付</button>
+                <span v-else-if="o.status === 'delivered'" style="font-size:12px;color:#3fd07c">+{{ (Number(o.amount) / 10000).toFixed(2) }} 万</span>
+                <span v-else style="font-size:12px;color:#ff7b72">-{{ (Number(o.penalty || 0) / 10000).toFixed(2) }} 万</span>
+              </td>
+            </tr>
+            <tr v-if="pagedOrderWonList.length === 0">
+              <td colspan="7" class="empty">暂无已中标项目</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="pager" v-if="totalOrderWonPages > 1">
+        <button class="speed-btn" :disabled="wonPage <= 1" @click="wonPage--">上一页</button>
+        <span class="pager-info">{{ wonPage }} / {{ totalOrderWonPages }}</span>
+        <button class="speed-btn" :disabled="wonPage >= totalOrderWonPages" @click="wonPage++">下一页</button>
+      </div>
+    </template>
+  </section>
   </template>
 
 <!-- 新建部门 -->
@@ -1717,6 +1811,18 @@
 		</button>
 		<button class="act" style="width:100%;margin-top:10px"
 		        @click="openEquipment(productDetail)">🔧 设备采购</button>
+        <div class="form-item" style="margin-top:14px;border-top:1px solid #21262d;padding-top:12px">
+          <label>生产模式</label>
+          <select :value="productDetail.stockMode || 'supply'"
+                  @change="changeStockMode($event)"
+                  style="width:100%;background:#0d1117;border:1px solid #2b3444;color:#e6edf3;border-radius:8px;padding:10px 12px;font-size:14px">
+            <option value="supply">先供应需求（产能优先满足每周收益，过剩进库存）</option>
+            <option value="store">生产存储到厂房（产能全部进库存，不参与每周收益）</option>
+          </select>
+          <div style="font-size:11px;color:#6e7681;margin-top:6px">
+            当前库存：{{ productDetail.inventory || 0 }} 件
+          </div>
+        </div>
         <button class="act" style="width:100%;margin-top:10px"
                 :disabled="!!productDetail.innovation"
                 @click="openInnovation(productDetail)">
@@ -1854,6 +1960,50 @@
       <div class="modal-actions">
         <button class="btn-ghost" @click="equipModal = null">取消</button>
         <button class="act" :disabled="equipSlotRemaining <= 0" @click="buyEquipment">购买</button>
+      </div>
+    </div>
+  </div>
+  <div v-if="showInventory" class="modal-mask" @click.self="showInventory = false">
+    <div class="modal" style="max-width:560px">
+      <h3>产品库存</h3>
+      <div style="font-size:12px;color:#6e7681;margin-bottom:10px">
+        厂房租金：8 万起，库存每超 1000 件 +4 万；管理费：每件每月 10 元。按月从公司现金扣除。
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>产品类型</th><th>存货量</th><th>厂房租金</th><th>管理费</th></tr>
+          </thead>
+          <tbody>
+            <tr v-for="item in inventoryList" :key="item.type">
+              <td>{{ item.type }}</td>
+              <td class="num">{{ item.stock }}</td>
+              <td class="num down">{{ fmtBig(item.rent) }}</td>
+              <td class="num down">{{ fmtBig(item.fee) }}</td>
+            </tr>
+            <tr v-if="inventoryList.length === 0">
+              <td colspan="4" class="empty">暂无库存</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="property-calc-box" style="margin-top:12px">
+        <div class="row">
+          <span>本月预计租金 + 管理费</span>
+          <span class="down" style="color:#ff7b72;font-weight:700">
+            {{ fmtBig(inventoryList.reduce((s, x) => s + x.rent + x.fee, 0)) }}
+          </span>
+        </div>
+        <div class="row">
+          <span>历史累计库存成本</span>
+          <span class="down">{{ fmtBig(inventoryTotalCost) }}</span>
+        </div>
+      </div>
+
+      <div class="modal-actions">
+        <button class="act" @click="showInventory = false">关闭</button>
       </div>
     </div>
   </div>
@@ -3623,9 +3773,9 @@ const STAFF_POSITIONS = [
   { name: '前端工程师', weight: 5, minSalary: 10000, maxSalary: 13000 },
   { name: '后端工程师', weight: 5, minSalary: 11000, maxSalary: 18000 },
   { name: '行政专员',   weight: 5, minSalary: 4000,  maxSalary: 7000  },
-  { name: '会计',       weight: 5, minSalary: 7000,  maxSalary: 12000 },
-  { name: '出纳',       weight: 5, minSalary: 5500,  maxSalary: 8500  },
-  { name: '财务助理',   weight: 5, minSalary: 5500,  maxSalary: 8000  },
+  { name: '会计',       weight: 4, minSalary: 7000,  maxSalary: 12000 },
+  { name: '出纳',       weight: 4, minSalary: 5500,  maxSalary: 8500  },
+  { name: '财务助理',   weight: 3, minSalary: 5500,  maxSalary: 8000  },
   { name: '生产工',     weight: 6, minSalary: 4000,  maxSalary: 6000  },
   { name: '研发工程师', weight: 5, minSalary: 21000, maxSalary: 26000 },
   { name: '运营',       weight: 5, minSalary: 11000,  maxSalary: 15000 },
@@ -3638,6 +3788,7 @@ const STAFF_POSITIONS = [
   { name: '前台',       weight: 3, minSalary: 4500,  maxSalary: 6500  },
   { name: '交易员',     weight: 5, minSalary: 10000, maxSalary: 15000 },
   { name: '市场', weight: 5, minSalary: 6000, maxSalary: 9000 },
+  { name: '市场经理', weight: 4, minSalary: 20000, maxSalary: 25000 },
 ];
 const HEADSHOT_POOL = {
   '中年男': [
@@ -3719,9 +3870,61 @@ const PRODUCT_EQUIPMENT = [
   { id: 'robot',        name: '机器人',                 price: 260000,   slot: 'robot',     capacityType: 'independent', capacityBonus: 2  },
   { id: 'packaging',    name: '全自动包装线',           price: 1160000,  slot: 'packaging', capacityType: 'none',        capacityBonus: 0  },
 ];
+/* =========================================================
+ *  订单业务
+ * ========================================================= */
+const ORDER_CITIES = Object.values(PROPERTY_CITY_MAP).flat();
+
+const ORDER_UNITS = [
+  '政府', '社会福利局', '私有企业', '国有企业', '第一中学', '第二中学',
+  '人民医院', '公办大学', '农业银行', '建设银行', '公安局',
+  '大型商场', '工厂', '比亚迪园区',
+];
+
+function orderQtyRange(unit) {
+  if (unit === '政府') return [700, 1800];
+  if (unit === '私有企业') return [500, 1300];
+  return [250, 1000];
+}
+
+/** 生成一个投标项目；公司没有产品时返回 null */
+function genBidProject(company) {
+  const types = [...new Set((company.products || []).map(p => p.type))];
+  if (types.length === 0) return null;
+
+  const city = ORDER_CITIES[randInt(0, ORDER_CITIES.length - 1)];
+  const unit = ORDER_UNITS[randInt(0, ORDER_UNITS.length - 1)];
+  const productType = types[randInt(0, types.length - 1)];
+
+  const [minQ, maxQ] = orderQtyRange(unit);
+  const qty = randInt(minQ, maxQ);
+  const amount = qty * 8000;
+  const minDays = Math.max(1, Math.floor(qty / 230));
+  const maxDays = Math.max(minDays + 1, Math.floor(qty / 70));
+  const days = randInt(minDays, maxDays);
+
+  return {
+    id: 'BID' + Date.now() + '_' + Math.floor(Math.random() * 100000),
+    name: `${city}${unit}${productType}采购项目`,
+    city, unit, productType,
+    qty, amount, days,
+  };
+}
 
 const EQUIPMENT_LIMITS = { line: 10, robot: 50, packaging: 3 };
+/* =========================================================
+ *  产品库存：厂房租金 + 管理费（按月，按产品类型分别计）
+ * ========================================================= */
+function calcInventoryRent(stock) {
+  const s = Number(stock) || 0;
+  if (s <= 0) return 0;
+  if (s <= 1500) return 80000;
+  return 80000 + Math.ceil((s - 1500) / 1000) * 40000;
+}
 
+function calcInventoryFee(stock) {
+  return (Number(stock) || 0) * 10;
+}
 function equipmentById(id) {
   return PRODUCT_EQUIPMENT.find(e => e.id === id) || null;
 }
@@ -4128,10 +4331,24 @@ function normalizeCompany(company) {
 	    if (p.equipment[e.id] == null) p.equipment[e.id] = 0;
 	  });
 	  if (p.equipmentCostTotal == null) p.equipmentCostTotal = calcEquipmentCostTotal(p);
+    if (p.stockMode !== 'store') p.stockMode = 'supply';
+    if (p.inventory == null) p.inventory = 0;
+    if (!company.productInventoryCost || typeof company.productInventoryCost !== 'object') {
+      company.productInventoryCost = { rent: 0, fee: 0, lastMonth: null };
+    }
+    if (company.productInventoryCost.rent == null) company.productInventoryCost.rent = 0;
+    if (company.productInventoryCost.fee == null)  company.productInventoryCost.fee = 0;
+    if (company.productInventoryCost.lastMonth === undefined) company.productInventoryCost.lastMonth = null;
     });
 	if (!company.marketProjectRefresh) {
 	  company.marketProjectRefresh = { lastDate: null, ids: [] };
 	}
+  if (!company.orderBusiness) {
+    company.orderBusiness = { bidList: [], wonList: [], lastRefresh: null };
+  }
+  if (!Array.isArray(company.orderBusiness.bidList)) company.orderBusiness.bidList = [];
+  if (!Array.isArray(company.orderBusiness.wonList)) company.orderBusiness.wonList = [];
+  if (company.orderBusiness.lastRefresh === undefined) company.orderBusiness.lastRefresh = null;
 	if (!Array.isArray(company.marketProjectRefresh.ids)) {
 	  company.marketProjectRefresh.ids = [];
 	}
@@ -4476,6 +4693,9 @@ createApp({
     innovModal: null,   // { product, engineers: [], fund: 100 }
 	subInvestInput: 0,
 	equipModal: null,   // { product, type: 'normalLine', qty: 1 }
+  showInventory: false,
+  orderView: 'bids',   // 'bids' | 'won'
+  wonPage: 1,
 	  productType: {
 	    '食品饮料':         { color: '#3fd07c',maoli: 0.23, tech: false },
 	    '建筑建材':         { color: '#d29922',maoli: 0.37, tech: false },
@@ -4736,6 +4956,54 @@ createApp({
     totalSalary() {
       return this.company ? this.company.employees.reduce((s, e) => s + e.salary, 0) : 0;
     },
+    orderBidList() {
+      return this.company?.orderBusiness?.bidList || [];
+    },
+    orderWonList() {
+      return [...(this.company?.orderBusiness?.wonList || [])]
+        .sort((a, b) => (b.wonDate || '').localeCompare(a.wonDate || ''));
+    },
+    pagedOrderWonList() {
+      const start = (this.wonPage - 1) * 10;
+      return this.orderWonList.slice(start, start + 10);
+    },
+    totalOrderWonPages() {
+      return Math.max(1, Math.ceil(this.orderWonList.length / 10));
+    },
+    orderTotalProfit() {
+      let profit = 0;
+      (this.company?.orderBusiness?.wonList || []).forEach(o => {
+        if (o.status === 'delivered') profit += Number(o.amount) || 0;
+        if (o.status === 'defaulted') profit -= Number(o.penalty) || 0;
+      });
+      return round2(profit);
+    },
+    orderMaxBidCount() {
+      const all = this.company?.employees || [];
+      const staff = all.filter(e => e.type === 'staff' && e.position === '市场').length;
+      const manager = all.filter(e => e.type === 'staff' && e.position === '市场经理').length;
+      return Math.min(20, 2 + staff + manager * 2);
+    },
+    orderWinChance() {
+      // 返回一个函数：(amount) => 0~1
+      const netAssets = Number(this.netAssets) || 0;
+      const scalePart = Math.min(0.35, Math.max(0, netAssets / 500000000));
+      return (amount) => {
+        const a = Number(amount) || 0;
+        const amountPart = Math.min(0.35, Math.max(0, 1 - a / 15000000));
+        return Math.min(1, scalePart + amountPart);
+      };
+    },
+    orderStockForType() {
+      // 返回一个函数，供模板调用：某类型可用库存总数
+      const map = {};
+      (this.company?.products || []).forEach(p => {
+        if ((Number(p.inventory) || 0) > 0) {
+          map[p.type] = (map[p.type] || 0) + (Number(p.inventory) || 0);
+        }
+      });
+      return map;
+    },
     managerIncomeToday() {
       return this.company && this.company.managerIncome
         ? (Number(this.company.managerIncome.todayTotal) || 0)
@@ -4759,6 +5027,29 @@ createApp({
     },
     weekProjectIncome() {
       return this.company?.investmentIncome?.todayTotal || 0;
+    },
+    inventoryList() {
+      if (!this.company) return [];
+      const byType = {};
+      (this.company.products || []).forEach(p => {
+        if ((p.inventory || 0) > 0) {
+          byType[p.type] = (byType[p.type] || 0) + p.inventory;
+        }
+      });
+      return Object.keys(byType).map(type => {
+        const stock = byType[type];
+        return {
+          type,
+          stock,
+          rent: calcInventoryRent(stock),
+          fee: calcInventoryFee(stock),
+        };
+      }).sort((a, b) => b.stock - a.stock);
+    },
+    inventoryTotalCost() {
+      const c = this.company?.productInventoryCost;
+      if (!c) return 0;
+      return round2((Number(c.rent) || 0) + (Number(c.fee) || 0));
     },
     projectList() {
       return projectList;
@@ -4840,6 +5131,7 @@ createApp({
     PROPERTY_CITY_MAP() {
       return PROPERTY_CITY_MAP;
     },
+    PRODUCT_IMAGE_POOL() { return PRODUCT_IMAGE_POOL; },
     countdownText() {
       if (!this.game) return '';
       const d = new Date(this.game.currentDate);
@@ -5003,7 +5295,11 @@ createApp({
       const totalAdCost = list.reduce((s, p) => s + (Number(p.adFeeWan) || 0) * 10000, 0);
       const totalOpCost = list.reduce((s, p) => s + (p.totalOperationFee || 0), 0);
       const totalEquipCost = list.reduce((s, p) => s + (Number(p.equipmentCostTotal) || 0), 0);
-      return round2(totalIncome - totalRndCost - totalExtraInvest - totalAdCost - totalOpCost - totalEquipCost);
+      const totalInventoryCost = this.inventoryTotalCost;
+      return round2(
+        totalIncome - totalRndCost - totalExtraInvest - totalAdCost
+        - totalOpCost - totalEquipCost - totalInventoryCost
+      );
     },
     productFormRndDays() {
       return productRndDays(this.productForm.type);
@@ -5426,6 +5722,8 @@ createApp({
 
         if (company) {
 			if (this.refreshMarketProjectsIfNeeded(company, game)) companyDirty = true;
+      if (this.refreshOrderBidsIfNeeded(company, game)) companyDirty = true;
+      if (this.settleOrders(company, game)) { companyDirty = true; gameDirty = true; }
           // 环境变更优先于所有结算：先切换环境，同一天的结算用新环境
           if (!this._skipEnvChange) {
             if (this.checkMarketEnvChange(company, game)) { companyDirty = true; }
@@ -5444,6 +5742,7 @@ createApp({
           if (this.settleProjectIncome(company, game)) { companyDirty = true; gameDirty = true; }
           if (this.settlePropertyIncome(company, game)) { companyDirty = true; gameDirty = true; }
           if (this.settleProductIncome(company, game)) { companyDirty = true; gameDirty = true; }
+          if (this.settleProductInventoryMonthly(company, game)) { companyDirty = true; gameDirty = true; }
 		  if (this.settleFinanceBusiness(company, game)) { companyDirty = true; gameDirty = true; }
           if (this.settleAcquisitions(company, game)) { companyDirty = true; gameDirty = true; }
           if (this.settleReceivables(company, game)) { companyDirty = true; gameDirty = true; }
@@ -5994,18 +6293,32 @@ createApp({
             // 收益
             const range = calcProductWeeklyRange(prod);
             const prodMult = getMarketMultiplier(company, 'product', prod.type);
-			const envIdx = getEnvIndex(company, 'product', prod.type);
-			demand = Math.round(demand * prodMult * envIdx);
-			  // ---------- 有效销量 = min(产能, 需求量) ----------
-			  const effectiveSales = Math.min(weeklyCapacity, demand);
-			  // ---------- 销售额 ----------
-			  let amount = round2(effectiveSales * 8000);
-			let weeklySellMoney = amount
-			Object.keys(PRODUCT_TYPE_INFO).forEach(e => {
-				  if(prod.type == e){	
-					amount = amount - (amount*(1 - PRODUCT_TYPE_INFO[e].maoli))*(1-packaging*0.12) //扣除毛利的成本
-				  }
-			  })
+            const envIdx = getEnvIndex(company, 'product', prod.type);
+            demand = Math.round(demand * prodMult * envIdx);
+            let effectiveSales = 0;
+            let addInventory = 0;
+
+            if (prod.stockMode === 'store') {
+              // 生产存储到厂房：产能全部进库存，不供应需求
+              effectiveSales = 0;
+              addInventory = weeklyCapacity;
+            } else {
+              // 先供应需求：产能优先满足需求，过剩部分进库存
+              effectiveSales = Math.min(weeklyCapacity, demand);
+              addInventory = Math.max(0, weeklyCapacity - demand);
+            }
+
+            if (addInventory > 0) {
+              prod.inventory = round2((Number(prod.inventory) || 0) + addInventory);
+            }
+
+            let amount = round2(effectiveSales * 8000);
+            let weeklySellMoney = amount
+            Object.keys(PRODUCT_TYPE_INFO).forEach(e => {
+                if(prod.type == e){	
+                amount = amount - (amount*(1 - PRODUCT_TYPE_INFO[e].maoli))*(1-packaging*0.12) //扣除毛利的成本
+                }
+              })
             
             amount = round2(amount);
               prod.weeklyDemand = demand;
@@ -6022,6 +6335,41 @@ createApp({
 
         return changed;
       },
+      settleProductInventoryMonthly(company, game) {
+          const currentDate = new Date(game.currentDate);
+          const currentMonth = fmtMonth(currentDate);
+          const pic = company.productInventoryCost;
+
+          if (pic.lastMonth === currentMonth) return false;
+
+          // 按产品类型汇总库存
+          const byType = {};
+          (company.products || []).forEach(p => {
+            if ((Number(p.inventory) || 0) > 0) {
+              byType[p.type] = (byType[p.type] || 0) + (Number(p.inventory) || 0);
+            }
+          });
+
+          let totalRent = 0;
+          let totalFee = 0;
+          Object.keys(byType).forEach(type => {
+            const stock = byType[type];
+            totalRent += calcInventoryRent(stock);
+            totalFee  += calcInventoryFee(stock);
+          });
+
+          if (totalRent + totalFee > 0) {
+            game.cash = round2((Number(game.cash) || 0) - totalRent - totalFee);
+            pic.rent = round2((Number(pic.rent) || 0) + totalRent);
+            pic.fee  = round2((Number(pic.fee)  || 0) + totalFee);
+            this._pendingNotices.push(
+              `产品库存月度成本：厂房租金 ${(totalRent / 10000).toFixed(2)} 万，管理费 ${(totalFee / 10000).toFixed(2)} 万`
+            );
+          }
+
+          pic.lastMonth = currentMonth;
+          return true;
+        },
 	  settleFinanceBusiness(company, game) {
 	    const currentDate = new Date(game.currentDate);
 	    const currentStr = fmtDate(currentDate);
@@ -6886,6 +7234,8 @@ createApp({
 		    return e;
 		  })(),
 		  marketProjectRefresh: { lastDate: null, ids: [] },
+      productInventoryCost: { rent: 0, fee: 0, lastMonth: null },
+      orderBusiness: { bidList: [], wonList: [], lastRefresh: null },
         };
 
         writeCompany(company);
@@ -6945,10 +7295,12 @@ createApp({
           innovation: null,
           innovationFundTotal: 0,
           lastMonthUpdate: fmtMonth(new Date(game.currentDate)),
-		  weeklyCapacity: 0,
-		  weeklyDemand: 0,
-		  equipment: { normalLine: 0, advancedLine: 0, autoLine: 0, robot: 0, packaging: 0 },
-		  equipmentCostTotal: 0,
+          weeklyCapacity: 0,
+          weeklyDemand: 0,
+          equipment: { normalLine: 0, advancedLine: 0, autoLine: 0, robot: 0, packaging: 0 },
+          equipmentCostTotal: 0,
+          stockMode: 'supply',
+          inventory: 0,
           status: '研发中',
           weeklyIncome: 0,
           totalIncome: 0,
@@ -7099,6 +7451,19 @@ createApp({
 	    this.productDetail = (company.products || []).find(p => p.id === prod.id);
 	    this.showToast(target.paused ? `「${target.name}」已暂停生产` : `「${target.name}」已恢复生产`);
 	  },
+    changeStockMode(e) {
+      if (!this.productDetail) return;
+      const mode = e && e.target ? e.target.value : e;
+      const company = normalizeCompany(readCompany());
+      const target = (company.products || []).find(p => p.id === this.productDetail.id);
+      if (!target) return;
+
+      target.stockMode = mode === 'store' ? 'store' : 'supply';
+      writeCompany(company);
+      this.refresh();
+      this.productDetail = (company.products || []).find(p => p.id === this.productDetail.id);
+      this.showToast(target.stockMode === 'store' ? '已切换为「生产存储到厂房」' : '已切换为「先供应需求」');
+    },
       productColor(type) {
         return productColor(type);
       },
@@ -8444,6 +8809,133 @@ createApp({
     };
     return true;
   },
+  /* ==================== 订单业务 ==================== */
+
+/** 每周刷新投标列表 */
+refreshOrderBidsIfNeeded(company, game) {
+  const currentDate = new Date(game.currentDate);
+  const last = company.orderBusiness?.lastRefresh;
+  if (last) {
+    const lastD = new Date(last);
+    if (!isNaN(lastD.getTime()) && dayDiff(lastD, currentDate) < 7) return false;
+  }
+
+  const all = company.employees || [];
+  const staff = all.filter(e => e.type === 'staff' && e.position === '市场').length;
+  const manager = all.filter(e => e.type === 'staff' && e.position === '市场经理').length;
+  const maxCount = Math.min(20, 2 + staff + manager * 2);
+  const count = randInt(0, maxCount);
+
+  const bids = [];
+  for (let i = 0; i < count; i++) {
+    const p = genBidProject(company);
+    if (p) bids.push(p);
+  }
+  company.orderBusiness.bidList = bids;
+  company.orderBusiness.lastRefresh = fmtDate(currentDate);
+  return true;
+},
+
+/** 投标：加入已中标列表，从第二天开始计算合同期限 */
+bidOrder(bid) {
+  const game = readGame();
+  const company = normalizeCompany(readCompany());
+  if (!game || !company) return;
+
+  const target = (company.orderBusiness.bidList || []).find(b => b.id === bid.id);
+  if (!target) return this.showToast('该项目已不在投标列表中');
+  // 中标概率 = min(0.35, 净资产/5亿) + min(0.35, max(0, 1 - 金额/1500万))
+  const netAssets = (this.netAssets) || 0;
+  const scalePart = Math.min(0.35, Math.max(0, netAssets / 500000000));
+  const amountPart = Math.min(0.35, Math.max(0, 1 - (Number(target.amount) || 0) / 15000000));
+  const winChance = Math.min(1, scalePart + amountPart);
+
+  if (Math.random() >= winChance) {
+    // 未中标：从投标列表移除，给提示
+    company.orderBusiness.bidList = company.orderBusiness.bidList.filter(b => b.id !== target.id);
+    writeCompany(company);
+    this.refresh();
+    this.showToast(`投标「${target.name}」未中标（中标概率 ${(winChance * 100).toFixed(1)}%）`);
+    return;
+  }
+  const today = new Date(game.currentDate);
+  const start = new Date(today);
+  start.setDate(start.getDate() + 1);
+  const deadline = new Date(start);
+  deadline.setDate(deadline.getDate() + target.days);
+
+  company.orderBusiness.wonList.push({
+    ...target,
+    wonDate: fmtDate(today),
+    startDate: fmtDate(start),
+    deadline: fmtDate(deadline),
+    deliveredQty: 0,
+    status: 'pending',
+  });
+  company.orderBusiness.bidList = company.orderBusiness.bidList.filter(b => b.id !== target.id);
+
+  writeCompany(company);
+  this.refresh();
+  this.showToast(`已中标「${target.name}」，合同期至 ${fmtDate(deadline)}`);
+},
+
+/** 每周检查超期违约 */
+settleOrders(company, game) {
+  const currentDate = new Date(game.currentDate);
+  let changed = false;
+  (company.orderBusiness.wonList || []).forEach(o => {
+    if (o.status !== 'pending') return;
+    const dl = new Date(o.deadline);
+    if (isNaN(dl.getTime())) return;
+    if (currentDate > dl) {
+      const penalty = Math.round((Number(o.amount) || 0) * 0.3);
+      game.cash = round2((Number(game.cash) || 0) - penalty);
+      o.status = 'defaulted';
+      o.penalty = penalty;
+      this._pendingNotices.push(`订单「${o.name}」超期未交付，支付违约金 ${(penalty / 10000).toFixed(2)} 万元`);
+      changed = true;
+    }
+  });
+  return changed;
+},
+
+/** 交付：从库存扣除对应类型产品，成功则获得合同金额 */
+deliverOrder(order) {
+  const game = readGame();
+  const company = normalizeCompany(readCompany());
+  if (!game || !company) return;
+
+  const target = (company.orderBusiness.wonList || []).find(o => o.id === order.id);
+  if (!target) return this.showToast('订单不存在');
+  if (target.status !== 'pending') return this.showToast('该订单已结束');
+
+  const type = target.productType;
+  const need = Number(target.qty) || 0;
+  const products = (company.products || []).filter(p => p.type === type);
+  const totalStock = products.reduce((s, p) => s + (Number(p.inventory) || 0), 0);
+
+  if (totalStock < need) {
+    return this.showToast(`${type} 库存不足，需要 ${need} 件，当前 ${totalStock} 件`);
+  }
+
+  let remain = need;
+  for (const p of products) {
+    if (remain <= 0) break;
+    const use = Math.min(remain, Number(p.inventory) || 0);
+    p.inventory = round2((Number(p.inventory) || 0) - use);
+    remain -= use;
+  }
+
+  game.cash = round2((Number(game.cash) || 0) + Number(target.amount));
+  target.deliveredQty = need;
+  target.status = 'delivered';
+  target.deliveredDate = fmtDate(new Date(game.currentDate));
+
+  writeCompany(company);
+  writeGame(game);
+  this.refresh();
+  this.showToast(`已交付「${target.name}」，获得 ${(Number(target.amount) / 10000).toFixed(2)} 万元`);
+},
   investSubsidiary() {
     const sub = this.subsidiaryDetail;
     if (!sub) return;
