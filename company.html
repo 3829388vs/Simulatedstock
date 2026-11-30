@@ -805,11 +805,10 @@
         <div class="grid-cards" style="grid-template-columns: repeat(auto-fill, minmax(300px, 1fr))">
           <div v-for="p in displayedProjectList" :key="p.name" class="project-card" @click="openProjectDetail(p)">
             <div class="project-img-wrap">
-              <img v-if="b.productType && PRODUCT_IMAGE_POOL[b.productType] && PRODUCT_IMAGE_POOL[b.productType].length"
-                  :src="PRODUCT_IMAGE_POOL[b.productType][0]"
-                  :alt="b.productType"
-                  @error="$event.target.style.display='none'">
-              <span class="project-type-tag">{{ b.productName || b.productType }}</span>
+              <img :src="p.img" :alt="p.name" @error="$event.target.style.display='none'">
+              <span class="project-type-tag">{{ p.type }}</span>
+              <span v-if="p.needAd" class="ad-tag">可投放广告</span>
+              <span v-if="isProjectInvested(p.name)" class="invested-tag">已投资</span>
             </div>
             <div class="project-body">
               <div class="project-name">{{ p.name }}</div>
@@ -956,7 +955,7 @@
       <div style="margin-bottom:12px;display:flex;align-items:center;gap:12px;flex-wrap:wrap">
         <button class="act" @click="openProductForm">＋ 立项研发</button>
         <button class="act" style="margin-left:8px" @click="showInventory = true">📦 产品库存</button>
-        <span style="font-size:12px;color:#6e7681">共 {{ productList.length }} 个产品</span>
+        <!-- <span style="font-size:12px;color:#6e7681">共 {{ productList.length }} 个产品</span> -->
       </div>
 
       <div class="grid-cards" style="grid-template-columns: repeat(auto-fill, minmax(280px, 1fr))">
@@ -1952,7 +1951,7 @@
         <div v-for="item in equipCurrentList" :key="item.name">
           {{ item.name }} × {{ item.count }}
           <span style="color:#6e7681">
-            （{{ item.capacityType === 'worker' ? '生产工 +' + item.capacityBonus + '/天' : item.capacityType === 'independent' ? '独立 +' + item.capacityBonus + '/天' : '无产能' }}）
+            （{{ item.capacityType === 'worker' ? '生产工 +' + item.capacityBonus + '/天' : item.capacityType === 'independent' ? '独立 +' + item.capacityBonus + '/天' : '每台可降低产品成本10%' }}）
           </span>
         </div>
         <div v-if="equipCurrentList.length === 0" style="color:#6e7681">暂无设备</div>
@@ -3897,7 +3896,7 @@ function genBidProject(company) {
 
   const [minQ, maxQ] = orderQtyRange(unit);
   const qty = randInt(minQ, maxQ);
-  const amount = qty * 8000;
+  const amount = qty * 7000;
   const minDays = Math.max(1, Math.floor(qty / 230));
   const maxDays = Math.max(minDays + 1, Math.floor(qty / 70));
   const days = randInt(minDays, maxDays);
@@ -5307,10 +5306,11 @@ createApp({
       const totalAdCost = list.reduce((s, p) => s + (Number(p.adFeeWan) || 0) * 10000, 0);
       const totalOpCost = list.reduce((s, p) => s + (p.totalOperationFee || 0), 0);
       const totalEquipCost = list.reduce((s, p) => s + (Number(p.equipmentCostTotal) || 0), 0);
+      const totalchengben = list.reduce((s, p) => s + (Number(p.cost) || 0), 0);
       const totalInventoryCost = this.inventoryTotalCost;
       return round2(
         totalIncome - totalRndCost - totalExtraInvest - totalAdCost
-        - totalOpCost - totalEquipCost - totalInventoryCost
+        - totalOpCost - totalEquipCost - totalchengben - totalInventoryCost
       );
     },
     productFormRndDays() {
@@ -6324,7 +6324,7 @@ createApp({
               prod.inventory = round2((Number(prod.inventory) || 0) + addInventory);
             }
 
-            let amount = round2(effectiveSales * 8000);
+            let amount = round2(effectiveSales * 7000);
             let weeklySellMoney = amount
             let chengben = 0
             Object.keys(PRODUCT_TYPE_INFO).forEach(e => {
@@ -6332,7 +6332,7 @@ createApp({
                   amount = amount - (amount*(1 - PRODUCT_TYPE_INFO[e].maoli))*(1-packaging*0.12) //扣除毛利的成本
                   chengben = (amount*(1 - PRODUCT_TYPE_INFO[e].maoli))*(1-packaging*0.12)
                   if (addInventory > 0) { //厂房的货也要扣除生产成本
-                    chengben = (round2(addInventory * 8000)*(1 - PRODUCT_TYPE_INFO[e].maoli))*(1-packaging*0.12)
+                    chengben = (round2(addInventory * 7000)*(1 - PRODUCT_TYPE_INFO[e].maoli))*(1-packaging*0.12)
                     game.cash = round2((Number(game.cash) || 0) - chengben);
                   }
                 }
@@ -6811,7 +6811,7 @@ createApp({
         this.company.employees.forEach(e => {
           const last = new Date(e.lastRaiseDate || e.hireDate);
           if (isNaN(last.getTime())) return;
-          if (dayDiff(last, currentDate) >= 185) {
+          if (dayDiff(last, currentDate) >= 366) {
             const oldSalary = e.salary;
             const newSalary = Math.round(oldSalary * 1.1);
             this.raiseQueue.push({ id: e.id, name: e.name, oldSalary, newSalary,position: e.position?e.position:e.role });
