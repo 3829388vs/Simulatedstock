@@ -1159,7 +1159,7 @@
     <!-- 项目投标 -->
     <template v-if="orderView === 'bids'">
       <div style="margin-bottom:12px;font-size:12px;color:#6e7681">
-        每周刷新一次投标项目，数量上限受市场员工加成：每位市场 +1、每位市场经理 +2，最高 20。当前上限 {{ orderMaxBidCount }}。
+        每周刷新一次投标项目，数量上限受【市场】【市场经理】员工加成
       </div>
       <div class="grid-cards" style="grid-template-columns: repeat(auto-fill, minmax(300px, 1fr))">
         <div v-for="b in orderBidList" :key="b.id" class="project-card" style="cursor:default">
@@ -1816,8 +1816,8 @@
           <select :value="productDetail.stockMode || 'supply'"
                   @change="changeStockMode($event)"
                   style="width:100%;background:#0d1117;border:1px solid #2b3444;color:#e6edf3;border-radius:8px;padding:10px 12px;font-size:14px">
-            <option value="supply">先供应需求（产能优先满足每周收益，过剩进库存）</option>
-            <option value="store">生产存储到厂房（产能全部进库存，不参与每周收益）</option>
+            <option value="supply">先供应需求</option>
+            <option value="store">生产存储到厂房</option>
           </select>
           <div style="font-size:11px;color:#6e7681;margin-top:6px">
             当前库存：{{ productDetail.inventory || 0 }} 件
@@ -1926,7 +1926,7 @@
           <span v-else-if="equipSelectedInfo?.capacityType === 'independent'">
             独立产能：每天 +{{ equipSelectedInfo.capacityBonus }}
           </span>
-          <span v-else>无产能加成</span>
+          <span v-else>每台可降低产品成本10%</span>
           <span style="margin-left:8px">
             · 该槽位已装配 {{ equipSlotUsed }} / {{ equipSlotLimit }}
           </span>
@@ -1966,9 +1966,6 @@
   <div v-if="showInventory" class="modal-mask" @click.self="showInventory = false">
     <div class="modal" style="max-width:560px">
       <h3>产品库存</h3>
-      <div style="font-size:12px;color:#6e7681;margin-bottom:10px">
-        厂房租金：8 万起，库存每超 1000 件 +4 万；管理费：每件每月 10 元。按月从公司现金扣除。
-      </div>
 
       <div class="table-wrap">
         <table>
@@ -6321,6 +6318,7 @@ createApp({
               })
             
             amount = round2(amount);
+            prod.weeklyCapacity = weeklyCapacity;
               prod.weeklyDemand = demand;
               prod.weeklyIncome = amount;
 			prod.weeklySellMoney = weeklySellMoney;
