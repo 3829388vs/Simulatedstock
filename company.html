@@ -1159,7 +1159,7 @@
     <!-- 项目投标 -->
     <template v-if="orderView === 'bids'">
       <div style="margin-bottom:12px;font-size:12px;color:#6e7681">
-        每周刷新一次投标项目，数量上限受【市场】【市场经理】员工加成
+        每月刷新一次投标项目，数量上限受【市场】【市场经理】员工加成
       </div>
       <div class="grid-cards" style="grid-template-columns: repeat(auto-fill, minmax(300px, 1fr))">
         <div v-for="b in orderBidList" :key="b.id" class="project-card" style="cursor:default">
@@ -5307,9 +5307,13 @@ createApp({
       const totalOpCost = list.reduce((s, p) => s + (p.totalOperationFee || 0), 0);
       const totalEquipCost = list.reduce((s, p) => s + (Number(p.equipmentCostTotal) || 0), 0);
       const totalchengben = list.reduce((s, p) => s + (Number(p.cost) || 0), 0);
+        // 已交付订单的合同金额计入产品收入
+      const deliveredOrderIncome = (this.company?.orderBusiness?.wonList || [])
+        .filter(o => o.status === 'delivered')
+        .reduce((s, o) => s + (Number(o.amount) || 0), 0);
       const totalInventoryCost = this.inventoryTotalCost;
       return round2(
-        totalIncome - totalRndCost - totalExtraInvest - totalAdCost
+        totalIncome + deliveredOrderIncome  - totalRndCost - totalExtraInvest - totalAdCost
         - totalOpCost - totalEquipCost - totalchengben - totalInventoryCost
       );
     },
@@ -8829,14 +8833,12 @@ createApp({
   },
   /* ==================== 订单业务 ==================== */
 
-/** 每周刷新投标列表 */
+/** 每月刷新投标列表 */
 refreshOrderBidsIfNeeded(company, game) {
   const currentDate = new Date(game.currentDate);
+  const currentMonth = fmtMonth(currentDate);
   const last = company.orderBusiness?.lastRefresh;
-  if (last) {
-    const lastD = new Date(last);
-    if (!isNaN(lastD.getTime()) && dayDiff(lastD, currentDate) < 7) return false;
-  }
+  if (last && last.slice(0, 7) === currentMonth) return false;
 
   const all = company.employees || [];
   const staff = all.filter(e => e.type === 'staff' && e.position === '市场').length;
@@ -8873,7 +8875,7 @@ bidOrder(bid) {
     company.orderBusiness.bidList = company.orderBusiness.bidList.filter(b => b.id !== target.id);
     writeCompany(company);
     this.refresh();
-    this.showToast(`投标「${target.name}」未中标（中标概率 ${(winChance * 100).toFixed(1)}%）`);
+    this.showToast(`该项目未中标（中标概率 ${(winChance * 100).toFixed(1)}%）`);
     return;
   }
   const today = new Date(game.currentDate);
@@ -8890,6 +8892,12 @@ bidOrder(bid) {
     deliveredQty: 0,
     status: 'pending',
   });
+  // 已中标列表最多保留 30 条，超出删掉最早的
+  if (company.orderBusiness.wonList.length > 30) {
+    company.orderBusiness.wonList = company.orderBusiness.wonList
+      .sort((a, b) => (a.wonDate || '').localeCompare(b.wonDate || ''))
+      .slice(-30);
+  }
   company.orderBusiness.bidList = company.orderBusiness.bidList.filter(b => b.id !== target.id);
 
   writeCompany(company);
