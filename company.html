@@ -1000,6 +1000,13 @@
               <div class="product-meta">可售库存：{{ p.inventory || 0 }} 件</div>
               <div class="product-meta">上周销量：{{ p.weeklySales || 0 }} 件</div>
               <div class="product-meta">上周销售额：<span class="up">{{ fmtBigSigned(p.weeklyIncome || 0) }}</span></div>
+              <div class="product-meta">
+                净利润：
+                <span :class="pnlClass(onlineNetProfit(p))">{{ fmtBigSigned(onlineNetProfit(p)) }}</span>
+              </div>
+              <div class="product-status" :class="p.paused ? 'status-loss' : 'status-profit'">
+                {{ p.paused ? '暂停销售' : '销售中' }}
+              </div>
             </template>
             <template v-else>
               <div class="product-meta">投资金额：{{ p.investWan }} 万元<span v-if="p.extraInvestWan"> + {{ p.extraInvestWan }} 万</span></div>
@@ -2106,23 +2113,59 @@
       <div class="row"><span>批发价</span><span>{{ fmtBig(purchaseProductDetail.wholesalePrice) }}</span></div>
       <div class="row"><span>售价</span><span>{{ fmtBig(purchaseProductDetail.price) }}</span></div>
       <div class="row"><span>可售库存</span><span>{{ purchaseProductDetail.inventory || 0 }} 件</span></div>
-      <div class="row"><span>市场份额</span><span>{{ ((purchaseProductDetail.marketShare || 0) * 100).toFixed(2) }}%</span></div>
-      <div class="row"><span>累计广告投入</span><span>{{ purchaseProductDetail.adFeeWan || 0 }} 万元</span></div>
+      <div class="row"><span>累计销量</span><span>{{ purchaseProductDetail.totalSoldQty || 0 }} 件</span></div>
+      <div class="row"><span>累计销售额</span><span class="up">{{ fmtBig(purchaseProductDetail.totalIncome || 0) }}</span></div>
       <div class="row"><span>累计运营费</span><span class="down">{{ fmtBig(purchaseProductDetail.totalOperationFee || 0) }}</span></div>
-      <div class="row"><span>上周销量</span><span>{{ purchaseProductDetail.weeklySales || 0 }} 件</span></div>
-      <div class="row"><span>上周销售额</span><span class="up">{{ fmtBigSigned(purchaseProductDetail.weeklyIncome || 0) }}</span></div>
+      <div class="row"><span>累计净利润</span><span :class="pnlClass(onlineNetProfit(purchaseProductDetail))">{{ fmtBigSigned(onlineNetProfit(purchaseProductDetail)) }}</span></div>
+      <div class="row"><span>累计广告投入</span><span>{{ purchaseProductDetail.adFeeWan || 0 }} 万元</span></div>
       <div class="row"><span>状态</span><span>{{ purchaseProductDetail.paused ? '暂停销售' : '销售中' }}</span></div>
-
+  
+      <!-- 价格修改 -->
+      <div v-if="!purchaseProductDetail.paused" class="form-item" style="margin-top:14px;border-top:1px solid #21262d;padding-top:12px">
+        <label>修改售价（不能低于批发价 {{ purchaseProductDetail.wholesalePrice }} 元）</label>
+        <div style="display:flex;gap:8px">
+          <input v-model.number="onlinePriceInput" type="number" min="1" step="1"
+                 :placeholder="'当前 ' + purchaseProductDetail.price"
+                 style="flex:1;background:#0d1117;border:1px solid #2b3444;color:#e6edf3;border-radius:8px;padding:10px 12px;font-size:14px">
+          <button class="act" @click="changeOnlinePrice">修改</button>
+        </div>
+      </div>
+  
+      <!-- 运营人员分配 -->
+      <div v-if="!purchaseProductDetail.paused" style="margin-top:14px;border-top:1px solid #21262d;padding-top:12px">
+        <div style="font-size:13px;color:#8b949e;margin-bottom:8px">
+          运营人员（销售 +5% 销量，运营 +3% 销量且运营费 -2%，最多 15 人）
+        </div>
+        <div style="max-height:32vh;overflow-y:auto">
+          <label v-for="e in availableOnlineEmployees" :key="e.id"
+                 style="display:flex;align-items:center;gap:10px;padding:8px 4px;border-bottom:1px solid #1c2128;cursor:pointer">
+            <input type="checkbox"
+                   :checked="(purchaseProductDetail.assignedEmployees || []).includes(e.id)"
+                   @change="toggleOnlineEmployee(e.id)">
+            <span>{{ e.name }}</span>
+            <span style="font-size:12px;color:#8b949e">{{ e.position }}</span>
+          </label>
+          <div v-if="availableOnlineEmployees.length === 0" class="empty" style="padding:16px 0">
+            暂无可分配的销售 / 运营员工
+          </div>
+        </div>
+        <div style="font-size:12px;color:#6e7681;margin-top:6px">
+          已分配 {{ (purchaseProductDetail.assignedEmployees || []).length }} / 15 人
+        </div>
+      </div>
+  
+      <!-- 广告投入 -->
       <div v-if="!purchaseProductDetail.paused" class="form-item" style="margin-top:14px">
         <label>投入广告（万元，累加提升周需求）</label>
         <input v-model.number="purchaseAdInput" type="number" min="0" step="1"
-              style="width:100%;background:#0d1117;border:1px solid #2b3444;color:#e6edf3;border-radius:8px;padding:10px 12px;font-size:14px">
+               style="width:100%;background:#0d1117;border:1px solid #2b3444;color:#e6edf3;border-radius:8px;padding:10px 12px;font-size:14px">
       </div>
       <button v-if="!purchaseProductDetail.paused" class="act" style="width:100%;margin-top:8px"
               @click="investPurchaseAd">投入广告</button>
-
+  
       <div class="modal-actions" style="margin-top:16px">
-        <button class="act" @click="purchaseProductDetail = null">关闭</button>
+        <button class="btn-ghost" @click="purchaseProductDetail = null">关闭</button>
+        <button class="act sell" @click="removeOnlineProduct">移除产品</button>
       </div>
     </div>
   </div>
@@ -4511,6 +4554,11 @@ function normalizeCompany(company) {
     if (company.productInventoryCost.fee == null)  company.productInventoryCost.fee = 0;
     if (company.productInventoryCost.lastMonth === undefined) company.productInventoryCost.lastMonth = null;
     if (p.source !== 'purchase') p.source = '自产';
+	if (p.source === 'purchase') {
+	  if (p.totalSoldQty == null) p.totalSoldQty = 0;
+	  if (!Array.isArray(p.assignedEmployees)) p.assignedEmployees = [];
+	  if (p.price == null) p.price = Number(p.wholesalePrice) || 0;
+	}
     });
     if (!Array.isArray(company.purchaseInventory)) company.purchaseInventory = [];
     company.purchaseInventory.forEach(item => {
@@ -4888,6 +4936,7 @@ createApp({
     launchModal: null,           // { itemId, qty, price }
     purchaseProductDetail: null, // 上线产品新详情
     purchaseAdInput: 0,
+	onlinePriceInput: 0,
 	  productType: {
 	    '食品饮料':         { color: '#3fd07c',maoli: 0.23, tech: false },
 	    '建筑建材':         { color: '#d29922',maoli: 0.37, tech: false },
@@ -5532,23 +5581,52 @@ createApp({
     },
     productNetProfit() {
       const list = this.productList;
-      const totalIncome = list.reduce((s, p) => s + (p.totalIncome || 0), 0);
-      const totalRndCost = list.reduce((s, p) =>
+      const selfList = list.filter(p => p.source !== 'purchase');
+      const onlineList = list.filter(p => p.source === 'purchase');
+    
+      // ---------- 自产部分 ----------
+      const totalIncome = selfList.reduce((s, p) => s + (p.totalIncome || 0), 0);
+      const totalRndCost = selfList.reduce((s, p) =>
         s + ((Number(p.investWan) || 0) + (Number(p.innovationFundTotal) || 0)) * 10000, 0);
-      const totalExtraInvest = list.reduce((s, p) => s + (Number(p.extraInvestWan) || 0) * 10000, 0);
-      const totalAdCost = list.reduce((s, p) => s + (Number(p.adFeeWan) || 0) * 10000, 0);
-      const totalOpCost = list.reduce((s, p) => s + (p.totalOperationFee || 0), 0);
-      const totalEquipCost = list.reduce((s, p) => s + (Number(p.equipmentCostTotal) || 0), 0);
-        // 已交付订单的合同金额计入产品收入
+      const totalExtraInvest = selfList.reduce((s, p) => s + (Number(p.extraInvestWan) || 0) * 10000, 0);
+      const totalAdCost = selfList.reduce((s, p) => s + (Number(p.adFeeWan) || 0) * 10000, 0);
+      const totalOpCost = selfList.reduce((s, p) => s + (p.totalOperationFee || 0), 0);
+      const totalEquipCost = selfList.reduce((s, p) => s + (Number(p.equipmentCostTotal) || 0), 0);
+      const totalInventoryCost = this.inventoryTotalCost;
+    
       const deliveredOrderIncome = (this.company?.orderBusiness?.wonList || [])
         .filter(o => o.status === 'delivered')
         .reduce((s, o) => s + (Number(o.amount) || 0), 0);
-      const totalInventoryCost = this.inventoryTotalCost;
-      return round2(
-        totalIncome + deliveredOrderIncome  - totalRndCost - totalExtraInvest - totalAdCost
-        - totalOpCost - totalEquipCost - totalInventoryCost
-      );
+    
+      const selfProfit = totalIncome + deliveredOrderIncome - totalRndCost
+        - totalExtraInvest - totalAdCost - totalOpCost - totalEquipCost - totalInventoryCost;
+    
+      // ---------- 线上产品部分 ----------
+      const onlineProfit = onlineList.reduce((s, p) => {
+        const income = Number(p.totalIncome) || 0;
+        const opFee = Number(p.totalOperationFee) || 0;
+        const cost = (Number(p.wholesalePrice) || 0) * (Number(p.totalSoldQty) || 0);
+        const adCost = (Number(p.adFeeWan) || 0) * 10000;
+        return s + (income - opFee - cost - adCost);
+      }, 0);
+    
+      return round2(selfProfit + onlineProfit);
     },
+	availableOnlineEmployees() {
+	  if (!this.company || !this.purchaseProductDetail) return [];
+	  const currentAssigned = new Set(this.purchaseProductDetail.assignedEmployees || []);
+	  const allAssigned = new Set();
+	  (this.company.products || []).forEach(p => {
+	    (p.assignedEmployees || []).forEach(id => allAssigned.add(id));
+	  });
+	  return (this.company.employees || []).filter(e => {
+	    if (e.type !== 'staff') return false;
+	    if (!['销售', '运营'].includes(e.position)) return false;
+	    if (e.status !== 'normal') return false;
+	    if (allAssigned.has(e.id) && !currentAssigned.has(e.id)) return false;
+	    return true;
+	  });
+	},
     productFormRndDays() {
       return productRndDays(this.productForm.type);
     },
@@ -6394,37 +6472,58 @@ createApp({
 
         (company.products || []).forEach(prod => {
           if (prod.source === 'purchase') {
-            const finish = new Date(prod.createdAt || prod.lastSettleDate);
+            const finish = new Date(prod.createdAt || prod.lastSettleDate || Date.now());
             if (!prod.lastSettleDate) prod.lastSettleDate = fmtDate(finish);
             let lastSettle = new Date(prod.lastSettleDate);
-            if (isNaN(lastSettle.getTime())) lastSettle = finish;
-
+            if (isNaN(lastSettle.getTime())) {
+              lastSettle = finish;
+              prod.lastSettleDate = fmtDate(finish);
+            }
+          
             while (dayDiff(lastSettle, currentDate) >= 7) {
               if (prod.paused || (Number(prod.inventory) || 0) <= 0) {
                 prod.paused = true;
                 prod.status = '暂停销售';
                 prod.weeklyIncome = 0;
               } else {
+                // 运营人员加成
+                const empIds = prod.assignedEmployees || [];
+                const salesCount = empIds.filter(id => {
+                  const e = (company.employees || []).find(x => x.id === id);
+                  return e && e.position === '销售' && e.status === 'normal';
+                }).length;
+                const opsCount = empIds.filter(id => {
+                  const e = (company.employees || []).find(x => x.id === id);
+                  return e && e.position === '运营' && e.status === 'normal';
+                }).length;
+          
+                // 销量加成：销售 +5%、运营 +3%
+                const salesBoost = 1 + salesCount * 0.05 + opsCount * 0.03;
+                // 运营费减免：运营 -2%/人，最低 50%
+                const opFeeFactor = Math.max(0.5, 1 - opsCount * 0.02);
+          
                 let demand = calcOnlineWeeklyDemand(prod);
+                // 环境变量、大环境、销售寒冬保持
                 const prodMult = getMarketMultiplier(company, 'product', prod.type);
                 const envIdx = getEnvIndex(company, 'product', prod.type);
-                demand = Math.round(demand * prodMult * envIdx);
-                if (Math.random() < 0.27) demand = Math.round(demand * 0.3);
-
+                demand = Math.round(demand * prodMult * envIdx * salesBoost);
+                if (Math.random() < winterChance) demand = Math.round(demand * 0.4);
+          
                 const sales = Math.min(Number(prod.inventory) || 0, Math.max(0, demand));
                 const amount = round2(sales * (Number(prod.price) || 0));
-
+          
                 prod.weeklySales = sales;
                 prod.inventory = round2((Number(prod.inventory) || 0) - sales);
+                prod.totalSoldQty = (Number(prod.totalSoldQty) || 0) + sales;
                 prod.weeklyIncome = amount;
-                prod.totalIncome = round2((prod.totalIncome || 0) + amount);
+                prod.totalIncome = round2((Number(prod.totalIncome) || 0) + amount);
                 game.cash = round2((Number(game.cash) || 0) + amount);
-
-                const opFee = 15000;
+          
+                const opFee = Math.round(15000 * opFeeFactor);
                 game.cash = round2((Number(game.cash) || 0) - opFee);
                 prod.weeklyOperationFee = opFee;
-                prod.totalOperationFee = round2((prod.totalOperationFee || 0) + opFee);
-
+                prod.totalOperationFee = round2((Number(prod.totalOperationFee) || 0) + opFee);
+          
                 if (prod.inventory <= 0) {
                   prod.paused = true;
                   prod.status = '暂停销售';
@@ -9424,6 +9523,8 @@ deliverOrder(order) {
       status: '销售中',
       paused: false,
       lastSettleDate: fmtDate(new Date(game.currentDate)),
+	  totalSoldQty: 0,
+	  assignedEmployees: [],
       createdAt: fmtDate(new Date(game.currentDate)),
     });
 
@@ -9432,6 +9533,99 @@ deliverOrder(order) {
     this.launchModal = null;
     this.refresh();
     this.showToast(`「${item.name}」已上线，售价 ${price} 元，数量 ${qty} 件`);
+  },
+  /* ==================== 上线产品操作 ==================== */
+  
+  onlineNetProfit(p) {
+    if (!p || p.source !== 'purchase') return 0;
+    const income = Number(p.totalIncome) || 0;
+    const opFee = Number(p.totalOperationFee) || 0;
+    const cost = (Number(p.wholesalePrice) || 0) * (Number(p.totalSoldQty) || 0);
+    const adCost = (Number(p.adFeeWan) || 0) * 10000;
+    return round2(income - opFee - cost - adCost);
+  },
+  
+  changeOnlinePrice() {
+    const prod = this.purchaseProductDetail;
+    if (!prod) return;
+    const newPrice = Number(this.onlinePriceInput) || 0;
+    if (newPrice <= 0) return this.showToast('请输入有效价格');
+    if (newPrice < (Number(prod.wholesalePrice) || 0)) {
+      return this.showToast(`售价不能低于批发价 ${prod.wholesalePrice} 元`);
+    }
+  
+    const company = normalizeCompany(readCompany());
+    const target = (company.products || []).find(p => p.id === prod.id);
+    if (!target) return;
+  
+    target.price = newPrice;
+    writeCompany(company);
+    this.onlinePriceInput = 0;
+    this.refresh();
+    this.purchaseProductDetail = (company.products || []).find(p => p.id === prod.id);
+    this.showToast(`「${target.name}」售价已改为 ${newPrice} 元`);
+  },
+  
+  toggleOnlineEmployee(empId) {
+    const prod = this.purchaseProductDetail;
+    if (!prod) return;
+    const company = normalizeCompany(readCompany());
+    const target = (company.products || []).find(p => p.id === prod.id);
+    if (!target) return;
+    if (!Array.isArray(target.assignedEmployees)) target.assignedEmployees = [];
+  
+    const i = target.assignedEmployees.indexOf(empId);
+    if (i >= 0) {
+      target.assignedEmployees.splice(i, 1);
+    } else {
+      if (target.assignedEmployees.length >= 15) {
+        return this.showToast('最多分配 15 名员工');
+      }
+      target.assignedEmployees.push(empId);
+    }
+  
+    writeCompany(company);
+    this.refresh();
+    this.purchaseProductDetail = (company.products || []).find(p => p.id === prod.id);
+  },
+  
+  removeOnlineProduct() {
+    const prod = this.purchaseProductDetail;
+    if (!prod) return;
+    if (!confirm(`确定移除上线产品「${prod.name}」？剩余库存将退回采购库存。`)) return;
+  
+    const company = normalizeCompany(readCompany());
+    if (!company) return;
+  
+    const target = (company.products || []).find(p => p.id === prod.id);
+    if (!target) return;
+  
+    // 剩余库存退回采购库存
+    const remainInv = Number(target.inventory) || 0;
+    if (remainInv > 0) {
+      const existing = (company.purchaseInventory || []).find(i =>
+        i.name === target.name && i.wholesalePrice === target.wholesalePrice
+      );
+      if (existing) {
+        existing.qty = round2((Number(existing.qty) || 0) + remainInv);
+      } else {
+        company.purchaseInventory.push({
+          id: 'PI' + Date.now(),
+          name: target.name,
+          type: target.type,
+          manufacturer: target.manufacturer,
+          img: target.img,
+          wholesalePrice: target.wholesalePrice,
+          qty: remainInv,
+        });
+      }
+    }
+  
+    company.products = company.products.filter(p => p.id !== prod.id);
+    writeCompany(company);
+    this.purchaseProductDetail = null;
+    this.refresh();
+    this.showToast(`已移除「${target.name}」`);
   },
   investPurchaseAd() {
     const prod = this.purchaseProductDetail;
