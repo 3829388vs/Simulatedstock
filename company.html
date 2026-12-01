@@ -999,7 +999,7 @@
 			  供需比：{{ (p.weeklyDemand || 0) > 0 ? ((p.weeklyCapacity || 0) / p.weeklyDemand).toFixed(2) : '—' }}
 			</div>
             <div class="product-meta">市场份额：{{ ((p.marketShare || 0) * 100).toFixed(2) }}%</div>
-            <div class="product-meta">净利润：<span :class="pnlClass(p.totalIncome - p.totalOperationFee - p.cost)">{{ fmtBigSigned(p.totalIncome - p.totalOperationFee - p.cost) }}</span></div>
+            <div class="product-meta">净利润：<span :class="pnlClass(p.totalIncome - p.totalOperationFee)">{{ fmtBigSigned(p.totalIncome - p.totalOperationFee) }}</span></div>
             <div class="product-status"
                  :class="p.status === '研发中' ? 'status-building' : (p.paused ? 'status-loss' : 'status-profit')">
               {{ p.status === '研发中' ? '研发中' : (p.paused ? '暂停生产' : '销售中') }}
@@ -1776,7 +1776,7 @@
       <div class="row"><span>本周销售额</span><span :class="pnlClass(productDetail.weeklyIncome)">{{ fmtBigSigned(productDetail.weeklySellMoney) }}</span></div>
       <div style="font-size:11px;color:#6e7681;margin-top:6px;line-height:1.6;text-align: right;">运营人员为【销售】或【生产工】或【产品经理】员工，收益增加。销售和产品经理>生产工</div>
       <div class="row"><span>总收益</span><span :class="pnlClass(productDetail.totalIncome)">{{ fmtBigSigned(productDetail.totalIncome) }}</span></div>
-      <div class="row"><span>净利润</span><span :class="pnlClass(productDetail.totalIncome)">{{ fmtBigSigned(productDetail.totalIncome - productDetail.totalOperationFee - productDetail.cost) }}</span></div>
+      <div class="row"><span>净利润</span><span :class="pnlClass(productDetail.totalIncome)">{{ fmtBigSigned(productDetail.totalIncome - productDetail.totalOperationFee) }}</span></div>
 
       <template v-if="productDetail.status === '销售中'">
         <div class="form-item" style="margin-top:14px">
@@ -5321,7 +5321,6 @@ createApp({
       const totalAdCost = list.reduce((s, p) => s + (Number(p.adFeeWan) || 0) * 10000, 0);
       const totalOpCost = list.reduce((s, p) => s + (p.totalOperationFee || 0), 0);
       const totalEquipCost = list.reduce((s, p) => s + (Number(p.equipmentCostTotal) || 0), 0);
-      const totalchengben = list.reduce((s, p) => s + (Number(p.cost) || 0), 0);
         // 已交付订单的合同金额计入产品收入
       const deliveredOrderIncome = (this.company?.orderBusiness?.wonList || [])
         .filter(o => o.status === 'delivered')
@@ -5329,7 +5328,7 @@ createApp({
       const totalInventoryCost = this.inventoryTotalCost;
       return round2(
         totalIncome + deliveredOrderIncome  - totalRndCost - totalExtraInvest - totalAdCost
-        - totalOpCost - totalEquipCost - totalchengben - totalInventoryCost
+        - totalOpCost - totalEquipCost - totalInventoryCost
       );
     },
     productFormRndDays() {
@@ -6346,13 +6345,18 @@ createApp({
             let amount = round2(effectiveSales * 7000);
             let weeklySellMoney = amount
             let chengben = 0
+            let shengchanchengben = 0
             Object.keys(PRODUCT_TYPE_INFO).forEach(e => {
                 if(prod.type == e){	
                   amount = amount - (amount*(1 - PRODUCT_TYPE_INFO[e].maoli))*(1-packaging*0.12) //扣除毛利的成本
-                  chengben = (amount*(1 - PRODUCT_TYPE_INFO[e].maoli))*(1-packaging*0.12)
                   if (addInventory > 0) { //厂房的货也要扣除生产成本
                     chengben = (round2(addInventory * 7000)*(1 - PRODUCT_TYPE_INFO[e].maoli))*(1-packaging*0.12)
                     game.cash = round2((Number(game.cash) || 0) - chengben);
+                  }
+                  if (prod.stockMode !== 'store') { //满足外部需求时的生产成本
+                    shengchanchengben = (amount*(1 - PRODUCT_TYPE_INFO[e].maoli))*(1-packaging*0.12)
+                  }else{
+                    amount = 0
                   }
                 }
               })
@@ -6362,8 +6366,14 @@ createApp({
               prod.weeklyDemand = demand;
               prod.weeklyIncome = amount;
               prod.weeklySellMoney = weeklySellMoney;
-              prod.cost = chengben
             prod.totalIncome = round2((prod.totalIncome || 0) + amount);
+            if (addInventory > 0) { //多余的生产到厂房的产品，净利润要扣除掉该项的成本
+              prod.totalIncome = (prod.totalIncome || 0) - chengben
+              prod.cost = chengben
+            }
+            if (prod.stockMode !== 'store') { //满足外部需求时的生产成本
+              prod.cost = shengchanchengben + chengben
+            }
             game.cash = round2((Number(game.cash) || 0) + amount);
 
             lastSettle.setDate(lastSettle.getDate() + 7);
