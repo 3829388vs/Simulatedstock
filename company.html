@@ -3788,8 +3788,10 @@ function calcMarketShare(prod) {
   return Math.min(0.95, Math.max(0.05, round2(raw)));
 }
 function productFinishDate(prod) {
-  const d = new Date(prod.investDate);
-  d.setDate(d.getDate() + (prod.rndDays || 0));
+  const base = prod.investDate || prod.createdAt || fmtDate(new Date());
+  const d = new Date(base);
+  if (isNaN(d.getTime())) return new Date();
+  d.setDate(d.getDate() + (Number(prod.rndDays) || 0));
   return d;
 }
 
@@ -4456,6 +4458,14 @@ function normalizeCompany(company) {
 	if (a.parentInvestmentThisMonth == null) a.parentInvestmentThisMonth = 0;
   });
     company.products.forEach(p => {
+      if (!p.investDate) {
+        p.investDate = p.createdAt || fmtDate(new Date(company.foundedAt || Date.now()));
+      }
+      if (p.rndDays == null) p.rndDays = 0;
+      if (p.investWan == null) p.investWan = 0;
+      if (p.extraInvestWan == null) p.extraInvestWan = 0;
+      if (p.adFeeWan == null) p.adFeeWan = 0;
+
       if (p.weeklyIncome == null) p.weeklyIncome = 0;
       if (p.totalIncome == null)  p.totalIncome = 0;
       if (p.adFeeWan == null)     p.adFeeWan = 0;
@@ -6399,7 +6409,7 @@ createApp({
                 const prodMult = getMarketMultiplier(company, 'product', prod.type);
                 const envIdx = getEnvIndex(company, 'product', prod.type);
                 demand = Math.round(demand * prodMult * envIdx);
-                if (Math.random() < winterChance) demand = Math.round(demand * 0.4);
+                if (Math.random() < 0.27) demand = Math.round(demand * 0.3);
 
                 const sales = Math.min(Number(prod.inventory) || 0, Math.max(0, demand));
                 const amount = round2(sales * (Number(prod.price) || 0));
