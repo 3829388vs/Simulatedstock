@@ -412,10 +412,10 @@
             }">
         🌍 {{ currentMarketEnv.name }}
       </span>
-      <span v-if="company && company.marketEnv"
+      <!-- <span v-if="company && company.marketEnv"
             style="font-size:11px;color:#6e7681">
         环境持续到 {{ company.marketEnv.endDate }}
-      </span>
+      </span> -->
       <span v-if="company && company.loan.creditStatus === 'dishonest'"
             class="badge" style="background:rgba(245,72,77,.15);color:#ff5c5c;border:1px solid rgba(245,72,77,.35)">
         ⚠ 失信企业（{{ dishonestRemainDays }} 天内还清可恢复）
@@ -991,7 +991,7 @@
           <div class="product-body">
             <div class="product-meta">投资金额：{{ p.investWan }} 万元<span v-if="p.extraInvestWan"> + {{ p.extraInvestWan }} 万</span></div>
             <div class="product-meta" v-if="p.status === '研发中'">研发周期：{{ p.rndDays }} 天</div>
-            <div class="product-meta">本周销售额：<span :class="pnlClass(p.weeklyIncome)">{{ fmtBigSigned(p.weeklySellMoney) }}</span></div>
+            <div class="product-meta">本周销售额：<span :class="pnlClass(p.weeklySellMoney)">{{ fmtBigSigned(p.weeklySellMoney) }}</span></div>
             <div class="product-meta">本周运营费：<span class="down">{{ fmtBig(p.weeklyOperationFee || 0) }}</span></div>
             <div class="product-meta">产品成本：<span class="down">{{ fmtBig(p.cost || 0) }}</span></div>
             <div class="product-meta">运营人员：{{ activeAssignedCount(p) }} 人</div>
@@ -1773,9 +1773,8 @@
 		</div>
       <div class="row" v-if="productDetail.patent"><span>专利</span><span class="up">🏆 已获专利</span></div>
       <div class="row" v-if="productDetail.innovation"><span>创新研发</span><span class="up">研发中（至 {{ productDetail.innovation.endDate }}）</span></div>
-      <div class="row"><span>本周销售额</span><span :class="pnlClass(productDetail.weeklyIncome)">{{ fmtBigSigned(productDetail.weeklySellMoney) }}</span></div>
+      <div class="row"><span>本周销售额</span><span :class="pnlClass(productDetail.weeklySellMoney)">{{ fmtBigSigned(productDetail.weeklySellMoney) }}</span></div>
       <div style="font-size:11px;color:#6e7681;margin-top:6px;line-height:1.6;text-align: right;">运营人员为【销售】或【生产工】或【产品经理】员工，收益增加。销售和产品经理>生产工</div>
-      <div class="row"><span>总收益</span><span :class="pnlClass(productDetail.totalIncome)">{{ fmtBigSigned(productDetail.totalIncome) }}</span></div>
       <div class="row"><span>净利润</span><span :class="pnlClass(productDetail.totalIncome)">{{ fmtBigSigned(productDetail.totalIncome - productDetail.totalOperationFee) }}</span></div>
 
       <template v-if="productDetail.status === '销售中'">
@@ -3891,7 +3890,7 @@ const ORDER_CITIES = Object.values(PROPERTY_CITY_MAP).flat();
 const ORDER_UNITS = [
   '政府', '社会福利局', '私有企业', '国有企业', '第一中学', '第二中学',
   '人民医院', '公办大学', '农业银行', '建设银行', '公安局',
-  '大型商场', '工厂', '比亚迪园区',
+  '大型商场', '工厂', '比亚迪园区','大型生活超市','养老院',
 ];
 
 function orderQtyRange(unit) {
@@ -4103,7 +4102,7 @@ function calcRentDecreaseAdd(prop, oldRent, newRent) {
 }
 
 function makeTenant(prop, startMonth) {
-  const months = randInt(6, 18);
+  const months = randInt(9, 24);
   return {
     id: 'T' + Date.now() + '_' + Math.floor(Math.random() * 100000),
     startMonth,
@@ -6354,7 +6353,7 @@ createApp({
                     game.cash = round2((Number(game.cash) || 0) - chengben);
                   }
                   if (prod.stockMode !== 'store') { //满足外部需求时的生产成本
-                    shengchanchengben = (amount*(1 - PRODUCT_TYPE_INFO[e].maoli))*(1-packaging*0.12)
+                    shengchanchengben = (round2(effectiveSales * 7000)*(1 - PRODUCT_TYPE_INFO[e].maoli))*(1-packaging*0.12)
                   }else{
                     amount = 0
                   }
