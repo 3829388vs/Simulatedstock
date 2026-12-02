@@ -324,7 +324,7 @@
     background: rgba(0,0,0,.08);
     backdrop-filter: blur(2px);
   }
-  .product-name { font-size: 15px; font-weight: 700; color: #e6edf3; position: relative; z-index: 1; }
+  .product-name { font-size: 15px; font-weight: 700; color: #e6edf3; position: relative; z-index: 1; max-width: 80%; }
   .product-type-tag { font-size: 12px; font-weight: 600; position: relative; z-index: 1; }
   .product-body { padding: 0 14px 14px; display: flex; flex-direction: column; gap: 6px; position: relative; z-index: 1; }
   .product-meta { font-size: 12px; color: #8b949e; }
@@ -5223,16 +5223,17 @@ createApp({
     // 采购库存
     (this.company?.purchaseInventory || []).forEach(item => {
       if ((Number(item.qty) || 0) > 0) {
-        rows.push({
-          source: '采购',
-          id: item.id,
-          name: item.name,
-          type: item.type,
-          stock: Number(item.qty) || 0,
-          wholesalePrice: Number(item.wholesalePrice) || 0,
-          rent: 0,
-          fee: 0,
-        });
+         const stock = Number(item.qty) || 0;
+          rows.push({
+            source: '采购',
+            id: item.id,
+            name: item.name,
+            type: item.type,
+            stock,
+            wholesalePrice: Number(item.wholesalePrice) || 0,
+            rent: calcInventoryRent(stock),
+            fee: calcInventoryFee(stock),
+          });
       }
     });
     return rows;
@@ -6750,12 +6751,19 @@ createApp({
 
           if (pic.lastMonth === currentMonth) return false;
 
-          // 按产品类型汇总库存
           const byName = {};
+          // 自产库存 + 上线产品库存
           (company.products || []).forEach(p => {
             if ((Number(p.inventory) || 0) > 0) {
               const key = p.name;
               byName[key] = (byName[key] || 0) + (Number(p.inventory) || 0);
+            }
+          });
+          // 采购库存
+          (company.purchaseInventory || []).forEach(item => {
+            if ((Number(item.qty) || 0) > 0) {
+              const key = item.name;
+              byName[key] = (byName[key] || 0) + (Number(item.qty) || 0);
             }
           });
 
@@ -9145,6 +9153,27 @@ createApp({
     if (cost > Number(game.cash)) return this.showToast('公司现金不足');
 
     game.cash = round2(Number(game.cash) - cost);
+
+    // 优先补充到已在销售中的同名上线产品
+    const onlineProd = (company.products || []).find(p =>
+      p.source === 'purchase' && p.name === g.name
+    );
+
+    if (onlineProd) {
+      onlineProd.inventory = round2((Number(onlineProd.inventory) || 0) + qty);
+      if (onlineProd.paused) {
+        onlineProd.paused = false;
+        onlineProd.status = '销售中';
+      }
+      writeCompany(company);
+      writeGame(game);
+      this.purchaseDetail = null;
+      this.refresh();
+      this.showToast(`已采购「${g.name}」${qty} 件，直接补充到销售中的产品库存`);
+      return;
+    }
+
+    // 否则进入采购库存
     company.purchaseInventory.push({
       id: 'PI' + Date.now() + '_' + Math.floor(Math.random() * 10000),
       name: g.name,
