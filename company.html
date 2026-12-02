@@ -342,8 +342,8 @@
       width: 100%;
       height: 100%;
       object-fit: cover;
-      opacity: 0.18;
-      filter: grayscale(30%) brightness(0.8);
+      opacity: 0.5;
+      filter: grayscale(15%) brightness(0.8);
       transform: scale(1.05);
     }
 
@@ -4189,23 +4189,26 @@ const PURCHASE_PRODUCT_LIST = [
  *  feeWan 单位：万元；明星按年，直播按次
  * ========================================================= */
 const STAR_LIST = [
-  { id: 's1',  name: '肖战',     feeWan: 300,  img: '' },
-  { id: 's2',  name: '张凌赫',   feeWan: 200,  img: '' },
-  { id: 's3',  name: '王一博',   feeWan: 300,  img: '' },
-  { id: 's4',  name: '檀健次',   feeWan: 300,  img: '' },
-  { id: 's5',  name: '成龙',     feeWan: 1688, img: '' },
-  { id: 's6',  name: '周华健',   feeWan: 800,  img: '' },
-  { id: 's7',  name: '宋小宝',   feeWan: 700,  img: '' },
-  { id: 's8',  name: '周杰伦',   feeWan: 2200, img: '' },
-  { id: 's9',  name: '全红婵',   feeWan: 200,  img: '' },
-  { id: 's10', name: '邓紫棋',   feeWan: 600,  img: 'https://q7.itc.cn/images01/20261012/c52e9f43a09d42ef9ad9bcae11000894.jpeg' },
-  { id: 's11', name: '李现',     feeWan: 300,  img: '' },
-  { id: 's12', name: '张靓颖',   feeWan: 650,  img: '' },
-  { id: 's13', name: '韩红',     feeWan: 300,  img: '' },
-  { id: 's14', name: '张韶涵',   feeWan: 350,  img: '' },
-  { id: 's15', name: '王俊凯',   feeWan: 380,  img: '' },
-  { id: 's16', name: '马龙',     feeWan: 400,  img: '' },
-  { id: 's17', name: '姚明',     feeWan: 350,  img: '' },
+  { id: 's1',  name: '肖战',     feeWan: 700,  img: 'https://img0.baidu.com/it/u=1936299282,4227940910&fm=253&app=138&f=JPEG?w=800&h=1374' },
+  { id: 's2',  name: '张凌赫',   feeWan: 500,  img: 'https://img0.baidu.com/it/u=3575711339,400134154&fm=253&fmt=auto&app=138&f=JPEG?w=500&h=750' },
+  { id: 's3',  name: '王一博',   feeWan: 700,  img: 'https://img2.baidu.com/it/u=1423884057,131169612&fm=253&fmt=auto&app=138&f=JPEG?w=500&h=639' },
+  { id: 's4',  name: '檀健次',   feeWan: 500,  img: 'https://b0.bdstatic.com/ugc/personal_page_creator/E0JoIx8crGqlrckPoNVX3Aa0a9f21e7e3bbe92b6b3e33bf4ba88d7.jpg' },
+  { id: 's5',  name: '成龙',     feeWan: 1688, img: 'https://q0.itc.cn/images01/20261130/755d99a15fed4e91adc180193b7d499f.jpeg' },
+  { id: 's6',  name: '周华健',   feeWan: 800,  img: 'https://pic.rmb.bdstatic.com/bjh/1be5f065aa565c223f5c00c5573e64c42161.jpeg@h_1280' },
+  { id: 's8',  name: '周杰伦',   feeWan: 2200, img: 'https://pic.rmb.bdstatic.com/bjh/news/ca0010a0a695a52eb598224ca570d228.jpeg' },
+  { id: 's9',  name: '全红婵',   feeWan: 200,  img: 'https://gips1.baidu.com/it/u=632855477,1982763026&fm=3003&app=3003&f=JPEG?w=4408&h=2939' },
+  { id: 's10', name: '邓紫棋',   feeWan: 700,  img: 'https://q7.itc.cn/images01/20261012/c52e9f43a09d42ef9ad9bcae11000894.jpeg' },
+  { id: 's11', name: '李现',     feeWan: 500,  img: 'https://img2.baidu.com/it/u=3555698410,1209727104&fm=253&app=138&f=JPEG?w=716&h=500' },
+  { id: 's18', name: '刘浩存',   feeWan: 200,  img: 'https://pic.rmb.bdstatic.com/bjh/3f199867263/261012/b70744ffb4c1a9d0f3fcacb41c87b19d.jpeg' },
+  { id: 's19', name: '金晨',     feeWan: 600,  img: 'https://img2.baidu.com/it/u=4214877405,1233900016&fm=253&fmt=auto&app=138&f=JPEG?w=800&h=500' },
+  { id: 's20', name: '唐嫣',     feeWan: 500,  img: 'https://5b0988e595225.cdn.sohucs.com/images/20190729/d53e5c09c3914591af496cc63d0aea04.jpeg' },
+  { id: 's21', name: '刘昊然',   feeWan: 500,  img: 'https://img1.baidu.com/it/u=1959880453,3794220035&fm=253&fmt=auto&app=120&f=JPEG?w=1280&h=800' },
+  { id: 's22', name: '沈腾',   feeWan: 800,  img: 'https://5b0988e595225.cdn.sohucs.com/images/20181127/4c0ee92785894778a88f0698c8e6cddd.jpeg' },
+  { id: 's12', name: '张靓颖',   feeWan: 650,  img: 'https://pic.rmb.bdstatic.com/bjh/fff17ef8d791/261021/b929c702365683f2ff825e298476f5de.jpeg?x-bce-process=image/resize,m_lfit,w_1242' },
+  { id: 's14', name: '张韶涵',   feeWan: 650,  img: 'https://pic.rmb.bdstatic.com/bjh/bc196e197d9/250829/9ec07fe0328bfa3713b263b11c9bab15.jpeg' },
+  { id: 's15', name: '王俊凯',   feeWan: 780,  img: 'https://img0.baidu.com/it/u=1532969486,4036681611&fm=253&fmt=auto&app=138&f=JPEG?w=800&h=500' },
+  { id: 's16', name: '马龙',     feeWan: 500,  img: 'https://img1.baidu.com/it/u=3461051728,37936478&fm=253&fmt=auto&app=138&f=JPEG?w=500&h=889' },
+  { id: 's17', name: '姚明',     feeWan: 750,  img: 'https://img2.baidu.com/it/u=1380163384,4147527712&fm=253&fmt=auto&app=120&f=JPEG?w=750&h=500' },
 ];
 
 const INFLUENCER_LIST = [
@@ -4213,11 +4216,11 @@ const INFLUENCER_LIST = [
   { id: 'i2', name: '李佳绮',      feeWan: 600,  img: '' },
   { id: 'i3', name: '云旗Yunqi',   feeWan: 300,  img: '' },
   { id: 'i4', name: '李福贵',      feeWan: 100,  img: '' },
-  { id: 'i5', name: '董宇辉',      feeWan: 800,  img: '' },
+  { id: 'i5', name: '董宇辉',      feeWan: 800,  img: 'https://pic1.zhimg.com/v2-2cbf9102b1a429bba392df04e42e60b2_r.jpg' },
   { id: 'i6', name: '辛巴',        feeWan: 800,  img: '' },
-  { id: 'i7', name: '李雪琴',      feeWan: 300,  img: '' },
-  { id: 'i8', name: '抖音电商',    feeWan: 1000, img: '' },
-  { id: 'i9', name: '快手电商',    feeWan: 860,  img: '' },
+  { id: 'i7', name: '李雪琴',      feeWan: 300,  img: 'https://q5.itc.cn/images01/20261111/17a285761c36490db7be85c0a29d01f6.png' },
+  { id: 'i8', name: '抖音电商',    feeWan: 1000, img: 'https://pic.rmb.bdstatic.com/bjh/news/f4ad18174bf49620ffaa19e799aaec37.jpeg' },
+  { id: 'i9', name: '快手电商',    feeWan: 860,  img: 'https://21504965.s21i.faiusr.com/2/ABUIABACGAAg6v6NmgYo5aXO3wIw3Qg48wQ.jpg' },
 ];
 
 const ENDORSEMENT_TERMS = [
