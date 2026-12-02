@@ -326,6 +326,31 @@
   }
   .product-name { font-size: 15px; font-weight: 700; color: #e6edf3; position: relative; z-index: 1; max-width: 80%; }
   .product-type-tag { font-size: 12px; font-weight: 600; position: relative; z-index: 1; }
+  .product-body {
+      position: relative;
+      overflow: hidden;
+    }
+
+    .product-bg-layer {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .product-bg-img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      opacity: 0.18;
+      filter: grayscale(30%) brightness(0.8);
+      transform: scale(1.05);
+    }
+
+    .product-body > *:not(.product-bg-layer) {
+      position: relative;
+      z-index: 1;
+    }
   .product-body { padding: 0 14px 14px; display: flex; flex-direction: column; gap: 6px; position: relative; z-index: 1; }
   .product-meta { font-size: 12px; color: #8b949e; }
   .product-status {
@@ -993,14 +1018,22 @@
               <span v-if="p.patent" class="patent-tag">🏆 已获专利</span>
               <span class="product-type-tag" :style="{ color: productColor(p.type) }">{{ p.type }}</span>
             </span>
-            <span v-if="p.endorsement" class="patent-tag" style="background:rgba(245,72,77,.15);color:#ff5c5c;border-color:rgba(245,72,77,.35)">
+            <!-- <span v-if="p.endorsement" class="patent-tag" style="background:rgba(245,72,77,.15);color:#ff5c5c;border-color:rgba(245,72,77,.35)">
               🎤 {{ p.endorsement.starName }}
             </span>
             <span v-if="p.liveCommerce" class="patent-tag" style="background:rgba(210,153,34,.15);color:#e3b341;border-color:rgba(210,153,34,.35)">
               📺 {{ p.liveCommerce.name }}
-            </span>
+            </span> -->
           </div>
           <div class="product-body">
+            <div class="product-bg-layer">
+                <img v-if="p.endorsement && endorsementImgById(p.endorsement.starId, 'star')"
+                    :src="endorsementImgById(p.endorsement.starId, 'star')"
+                    class="product-bg-img" alt="">
+                <img v-else-if="p.liveCommerce && endorsementImgById(p.liveCommerce.influencerId, 'live')"
+                    :src="endorsementImgById(p.liveCommerce.influencerId, 'live')"
+                    class="product-bg-img" alt="">
+              </div>
             <template v-if="p.source === 'purchase'">
               <div class="product-meta">售价：{{ fmtBig(p.price) }} / 件</div>
               <div class="product-meta">可售库存：{{ p.inventory || 0 }} 件</div>
@@ -4156,35 +4189,35 @@ const PURCHASE_PRODUCT_LIST = [
  *  feeWan 单位：万元；明星按年，直播按次
  * ========================================================= */
 const STAR_LIST = [
-  { id: 's1',  name: '肖战',     feeWan: 300  },
-  { id: 's2',  name: '张凌赫',   feeWan: 200  },
-  { id: 's3',  name: '王一博',   feeWan: 300  },
-  { id: 's4',  name: '檀健次',   feeWan: 300  },
-  { id: 's5',  name: '成龙',     feeWan: 1688 },
-  { id: 's6',  name: '周华健',   feeWan: 800  },
-  { id: 's7',  name: '宋小宝',   feeWan: 700  },
-  { id: 's8',  name: '周杰伦',   feeWan: 2200 },
-  { id: 's9',  name: '全红婵',   feeWan: 200  },
-  { id: 's10', name: '邓紫棋',   feeWan: 600  },
-  { id: 's11', name: '李现',     feeWan: 300  },
-  { id: 's12', name: '张靓颖',   feeWan: 650  },
-  { id: 's13', name: '韩红',     feeWan: 300  },
-  { id: 's14', name: '张韶涵',   feeWan: 350  },
-  { id: 's15', name: '王俊凯',   feeWan: 380  },
-  { id: 's16', name: '马龙',     feeWan: 400  },
-  { id: 's17', name: '姚明',     feeWan: 350  },
+  { id: 's1',  name: '肖战',     feeWan: 300,  img: '' },
+  { id: 's2',  name: '张凌赫',   feeWan: 200,  img: '' },
+  { id: 's3',  name: '王一博',   feeWan: 300,  img: '' },
+  { id: 's4',  name: '檀健次',   feeWan: 300,  img: '' },
+  { id: 's5',  name: '成龙',     feeWan: 1688, img: '' },
+  { id: 's6',  name: '周华健',   feeWan: 800,  img: '' },
+  { id: 's7',  name: '宋小宝',   feeWan: 700,  img: '' },
+  { id: 's8',  name: '周杰伦',   feeWan: 2200, img: '' },
+  { id: 's9',  name: '全红婵',   feeWan: 200,  img: '' },
+  { id: 's10', name: '邓紫棋',   feeWan: 600,  img: '' },
+  { id: 's11', name: '李现',     feeWan: 300,  img: '' },
+  { id: 's12', name: '张靓颖',   feeWan: 650,  img: '' },
+  { id: 's13', name: '韩红',     feeWan: 300,  img: '' },
+  { id: 's14', name: '张韶涵',   feeWan: 350,  img: '' },
+  { id: 's15', name: '王俊凯',   feeWan: 380,  img: '' },
+  { id: 's16', name: '马龙',     feeWan: 400,  img: '' },
+  { id: 's17', name: '姚明',     feeWan: 350,  img: '' },
 ];
 
 const INFLUENCER_LIST = [
-  { id: 'i1', name: '小杨哥',      feeWan: 880  },
-  { id: 'i2', name: '李佳绮',      feeWan: 600  },
-  { id: 'i3', name: '云旗Yunqi',   feeWan: 300  },
-  { id: 'i4', name: '李福贵',      feeWan: 100  },
-  { id: 'i5', name: '董宇辉',      feeWan: 800  },
-  { id: 'i6', name: '辛巴',        feeWan: 800  },
-  { id: 'i7', name: '李雪琴',      feeWan: 300  },
-  { id: 'i8', name: '抖音电商',    feeWan: 1000 },
-  { id: 'i9', name: '快手电商',    feeWan: 860  },
+  { id: 'i1', name: '小杨哥',      feeWan: 880,  img: '' },
+  { id: 'i2', name: '李佳绮',      feeWan: 600,  img: '' },
+  { id: 'i3', name: '云旗Yunqi',   feeWan: 300,  img: '' },
+  { id: 'i4', name: '李福贵',      feeWan: 100,  img: '' },
+  { id: 'i5', name: '董宇辉',      feeWan: 800,  img: '' },
+  { id: 'i6', name: '辛巴',        feeWan: 800,  img: '' },
+  { id: 'i7', name: '李雪琴',      feeWan: 300,  img: '' },
+  { id: 'i8', name: '抖音电商',    feeWan: 1000, img: '' },
+  { id: 'i9', name: '快手电商',    feeWan: 860,  img: '' },
 ];
 
 const ENDORSEMENT_TERMS = [
@@ -5800,6 +5833,18 @@ createApp({
   endorsementPeople() {
     if (!this.endorsementModal) return [];
     return this.endorsementModal.kind === 'star' ? STAR_LIST : INFLUENCER_LIST;
+  },
+  productEndorsementImg() {
+    const p = this.productDetail || this.purchaseProductDetail;
+    if (!p || !p.endorsement) return '';
+    const star = STAR_LIST.find(s => s.id === p.endorsement.starId);
+    return star ? (star.img || '') : '';
+  },
+  productLiveImg() {
+    const p = this.productDetail || this.purchaseProductDetail;
+    if (!p || !p.liveCommerce) return '';
+    const inf = INFLUENCER_LIST.find(i => i.id === p.liveCommerce.influencerId);
+    return inf ? (inf.img || '') : '';
   },
   endorsementCurrentPerson() {
     if (!this.endorsementModal) return null;
@@ -9953,7 +9998,12 @@ deliverOrder(order) {
         this.purchaseProductDetail = (company.products || []).find(p => p.id === target.id);
       }
     },
-
+    endorsementImgById(id, kind) {
+      if (!id) return '';
+      const list = kind === 'star' ? STAR_LIST : INFLUENCER_LIST;
+      const p = list.find(x => x.id === id);
+      return p ? (p.img || '') : '';
+    },
     /** 在结算时应用代言 / 直播加成；返回新的 demand */
     applyEndorsementBoost(prod, baseDemand, currentDate) {
       let demand = baseDemand;
