@@ -7017,6 +7017,7 @@ createApp({
 
           const byName = {};
           (company.products || []).forEach(p => {
+            if (p.source === 'purchase') return;   // 上线产品库存免费用
             if ((Number(p.inventory) || 0) > 0) {
               const key = p.name;
               byName[key] = (byName[key] || 0) + (Number(p.inventory) || 0);
