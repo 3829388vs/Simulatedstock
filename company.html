@@ -5429,7 +5429,7 @@ createApp({
       rows.push(r);
     });
     // 采购库存
-    (company.purchaseInventory || []).forEach(item => {
+    (this.company.purchaseInventory || []).forEach(item => {
       if ((Number(item.qty) || 0) > 0) {
         rows.push({
           source: '采购',
@@ -9100,7 +9100,7 @@ createApp({
         if (!game || !company) return;
 
         if (amt > company.loan.balance) return this.showToast('还款金额不能超过负债总额');
-        // if (amt > Number(game.cash))    return this.showToast('公司现金不足');
+        if (amt > Number(game.cash))    return this.showToast('公司现金不足');
 
         company.loan.balance = round2(company.loan.balance - amt);
         const wasDishonest = company.loan.creditStatus === 'dishonest';
@@ -9115,7 +9115,7 @@ createApp({
             this.showToast('已还清全部欠款，企业信用恢复！');
           }
         }
-        game.cash = round2(Number(game.cash) + 45000000);
+        game.cash = round2(Number(game.cash) - amt);
 
         writeCompany(company);
         writeGame(game);
