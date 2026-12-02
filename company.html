@@ -1309,10 +1309,6 @@
     <template v-if="orderView === 'won'">
       <div class="stats" style="margin-bottom:14px">
         <div class="stat">
-          <div class="label">已中标项目数</div>
-          <div class="value">{{ orderWonList.length }}</div>
-        </div>
-        <div class="stat">
           <div class="label">项目利润</div>
           <div class="value" :class="pnlClass(orderTotalProfit)">{{ fmtBigSigned(orderTotalProfit) }}</div>
           <div class="sub">已交付合同金额 − 违约金</div>
@@ -3880,8 +3876,8 @@ function randomAdEffectV() {
  *  环境盈利变量：每种产品类型 / 子公司行业 一个指数
  *  范围 0.25 ~ 1.35，每 2 个月重随机一次
  * ========================================================= */
-const ENV_INDEX_MIN = 0.25;
-const ENV_INDEX_MAX = 1.35;
+const ENV_INDEX_MIN = 0.35;
+const ENV_INDEX_MAX = 1.4;
 
 function randomEnvIndex() {
   return round2(ENV_INDEX_MIN + Math.random() * (ENV_INDEX_MAX - ENV_INDEX_MIN));
@@ -6308,6 +6304,11 @@ createApp({
         this._pendingNotices = [];
 
         if (company) {
+          console.log('[MONTH-SETTLE] ===== refresh 开始 =====', {
+  date: fmtDate(new Date(game.currentDate)),
+  cash: game.cash,
+  loan: company.loan?.balance || 0,
+});
 			if (this.refreshMarketProjectsIfNeeded(company, game)) companyDirty = true;
       if (this.refreshOrderBidsIfNeeded(company, game)) companyDirty = true;
       if (this.settleOrders(company, game)) { companyDirty = true; gameDirty = true; }
@@ -6343,6 +6344,10 @@ createApp({
         this.account = calcAccount(game);
 
         if (companyDirty) writeCompany(company);
+        console.log('[MONTH-SETTLE] ===== refresh 结束 =====', {
+  cash: game.cash,
+  loan: company.loan?.balance || 0,
+});
         if (gameDirty)    writeGame(game);
 
         if (this._pendingNotices.length) {
@@ -7041,12 +7046,27 @@ createApp({
             const stock = byName[name];
             totalRent += calcInventoryRent(stock);
             totalFee  += calcInventoryFee(stock);
+            console.log('[MONTH-SETTLE] 库存单项', {
+  name,
+  stock: byName[name],
+  rent: calcInventoryRent(byName[name]),
+  fee: calcInventoryFee(byName[name]),
+});
           });
 
           if (totalRent + totalFee > 0) {
+            console.log('[MONTH-SETTLE] 库存成本合计', {
+  month: currentMonth,
+  totalRent,
+  totalFee,
+  total: totalRent + totalFee,
+  cashBefore: game.cash,
+});
             game.cash = round2((Number(game.cash) || 0) - totalRent - totalFee);
+            console.log('[MONTH-SETTLE] 库存成本扣款后', { cashAfter: game.cash });
             pic.rent = round2((Number(pic.rent) || 0) + totalRent);
             pic.fee  = round2((Number(pic.fee)  || 0) + totalFee);
+            
           }
 
           pic.lastMonth = currentMonth;
@@ -7457,7 +7477,14 @@ createApp({
 
         if (netAssets >= 300000) {
           const paid = round2(netAssets * ratio);
+          console.log('[MONTH-SETTLE] 绩效奖金', {
+  netAssets,
+  ratio,
+  paid,
+  cashBefore: game.cash,
+});
           game.cash = round2((Number(game.cash) || 0) - paid);
+          console.log('[MONTH-SETTLE] 绩效奖金扣款后', { cashAfter: game.cash });
           const m = fmtMonth(currentDate);
           company.finance.perfByMonth[m] =
             round2((company.finance.perfByMonth[m] || 0) + paid);
@@ -7540,7 +7567,18 @@ createApp({
         const perf      = fin.perfByMonth[fin.lastMonth] || 0;
         // ---------- 合计扣费 ----------
         const totalCost = salary + rent + utilities + travel + teamBuild;
+        console.log('[MONTH-SETTLE] 月度经营成本', {
+          month: fin.lastMonth,
+          salary,
+          rent,
+          utilities,
+          travel,
+          teamBuild,
+          totalCost,
+          cashBefore: game.cash,
+        });
         game.cash = round2((Number(game.cash) || 0) - totalCost);
+console.log('[MONTH-SETTLE] 月度经营成本扣款后', { cashAfter: game.cash });
 
         // ---------- 生成报表 ----------
 		const acc = calcAccount(game);
@@ -9678,7 +9716,16 @@ settleOrders(company, game) {
     if (isNaN(dl.getTime())) return;
     if (currentDate > dl) {
       const penalty = Math.round((Number(o.amount) || 0) * 0.3);
+      console.log('[MONTH-SETTLE] 订单违约', {
+  name: o.name,
+  amount: o.amount,
+  penalty,
+  deadline: o.deadline,
+  currentDate: fmtDate(currentDate),
+  cashBefore: game.cash,
+});
       game.cash = round2((Number(game.cash) || 0) - penalty);
+      console.log('[MONTH-SETTLE] 违约金扣款后', { cashAfter: game.cash });
       o.status = 'defaulted';
       o.penalty = penalty;
       this._pendingNotices.push(`订单「${o.name}」超期未交付，支付违约金 ${(penalty / 10000).toFixed(2)} 万元`);
