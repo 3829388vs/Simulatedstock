@@ -4181,7 +4181,7 @@ const PURCHASE_PRODUCT_LIST = [
   { id: 16, name: '正品Rolex/劳力士日志型蓝盘白金圈41mm自动机械男表116334', price: 68300, manufacturer: '劳力士', img: 'https://gips1.baidu.com/it/u=1757888658,771596403&fm=3074&app=3074&f=JPEG', type: '奢侈品' },
   { id: 17, name: 'Canada Goose加拿大鹅男士远征系列保暖中长款连帽羽绒服', price: 10318.08, manufacturer: '远征系列', img: 'https://t15.baidu.com/it/u=3218479986,2963909350&fm=224&app=112&f=JPEG?w=500&h=500', type: '衣服服饰' },
   { id: 18, name: '16G+1024G天玑9300游戏专用平板电脑多功能合一办公娱乐吃鸡电竞', price: 283, manufacturer: '深圳运通', img: 'https://img2.baidu.com/it/u=3957559246,2114974781&fm=253&fmt=auto&app=138&f=JPEG?w=500&h=500', type: '电子产品' },
-
+  { id: 19, name: '16G+笔记本电脑轻薄办公Ai酷睿电竞高配置独显游戏本手提超薄便携商务家用工作', price: 1450, manufacturer: 'RaeimX', img: 'https://t14.baidu.com/it/u=1944023627,3725502301&fm=224&app=112&f=JPEG?w=500&h=500', type: '电子产品' },
 ];
 
 /* =========================================================
@@ -4262,10 +4262,18 @@ function calcOnlineWeeklyDemand(prod) {
   const P = Number(prod.price) || 0;
   if (W <= 0 || P <= 0) return 0;
 
+  // 价格敏感度
   const priceFactor = Math.min(2.5, Math.max(0.2, Math.pow(W / P, 2)));
-  const adBoost = (Number(prod.adFeeWan) || 0) * 20;
+
+  // 基础需求：按市场份额换算件数
   const shareBase = (Number(prod.marketShare) || 0.15) * 1000;
-  return Math.round((shareBase + adBoost) * priceFactor);
+
+  // 广告：按「目标销售额」折算件数，与售价无关
+  const adWan = Number(prod.adFeeWan) || 0;
+  const adSalesTarget = adWan * 10000 * round2(Math.random()*0.25);   // 每 1 万元广告目标带来 0.8 万元销售额
+  const adQty = P > 0 ? adSalesTarget / P : 0;
+
+  return Math.round((shareBase + adQty) * priceFactor);
 }
 /* =========================================================
  *  订单业务
@@ -6760,7 +6768,7 @@ createApp({
                 const prodMult = getMarketMultiplier(company, 'product', prod.type);
                 const envIdx = getEnvIndex(company, 'product', prod.type);
                 demand = Math.round(demand * prodMult * envIdx * salesBoost);
-                if (Math.random() < 0.27) demand = Math.round(demand * 0.3);
+                if (Math.random() < 0.25) demand = Math.round(demand * 0.35);
 
                 // 代言 / 直播带货加成
                 demand = this.applyEndorsementBoost(prod, demand, currentDate);
@@ -6919,7 +6927,7 @@ createApp({
 			    const salesBoost = Math.min(1.5, salesCount * 0.1);
 			    demand = Math.round(demand * (1 + salesBoost));
 			   // 销售寒冬：需求量 × 0.3
-			    if (Math.random() < 0.27) demand = Math.round(demand * 0.3);
+			    if (Math.random() < 0.25) demand = Math.round(demand * 0.35);
 				
             // 产品运营费
             const opFee = Math.round(15000 + weeklyCapacity * 2000);
