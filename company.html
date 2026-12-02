@@ -6866,7 +6866,7 @@ createApp({
 
 			  while (dayDiff(ls, currentDate) >= 7) {
 				const rndCost = (Number(prod.investWan) || 0) * 10000;
-				const baseOpFee = Math.round(rndCost * 0.025);   // 正常运营费中位值
+				const baseOpFee = Math.round(rndCost * 0.008);   // 正常运营费中位值
 				const maintenance = Math.round(baseOpFee / 12);
 				game.cash = round2((Number(game.cash) || 0) - maintenance);
 				prod.weeklyOperationFee = maintenance;
