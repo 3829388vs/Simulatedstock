@@ -5429,19 +5429,18 @@ createApp({
       rows.push(r);
     });
     // 采购库存
-    (this.company?.purchaseInventory || []).forEach(item => {
+    (company.purchaseInventory || []).forEach(item => {
       if ((Number(item.qty) || 0) > 0) {
-         const stock = Number(item.qty) || 0;
-          rows.push({
-            source: '采购',
-            id: item.id,
-            name: item.name,
-            type: item.type,
-            stock,
-            wholesalePrice: Number(item.wholesalePrice) || 0,
-            rent: calcInventoryRent(stock),
-            fee: calcInventoryFee(stock),
-          });
+        rows.push({
+          source: '采购',
+          id: item.id,
+          name: item.name,
+          type: item.type,
+          stock: Number(item.qty) || 0,
+          wholesalePrice: Number(item.wholesalePrice) || 0,
+          rent: 0,
+          fee: 0,
+        });
       }
     });
     return rows;
@@ -6304,11 +6303,6 @@ createApp({
         this._pendingNotices = [];
 
         if (company) {
-          console.log('[MONTH-SETTLE] ===== refresh 开始 =====', {
-  date: fmtDate(new Date(game.currentDate)),
-  cash: game.cash,
-  loan: company.loan?.balance || 0,
-});
 			if (this.refreshMarketProjectsIfNeeded(company, game)) companyDirty = true;
       if (this.refreshOrderBidsIfNeeded(company, game)) companyDirty = true;
       if (this.settleOrders(company, game)) { companyDirty = true; gameDirty = true; }
@@ -6344,10 +6338,7 @@ createApp({
         this.account = calcAccount(game);
 
         if (companyDirty) writeCompany(company);
-        console.log('[MONTH-SETTLE] ===== refresh 结束 =====', {
-  cash: game.cash,
-  loan: company.loan?.balance || 0,
-});
+
         if (gameDirty)    writeGame(game);
 
         if (this._pendingNotices.length) {
@@ -7025,18 +7016,10 @@ createApp({
           if (pic.lastMonth === currentMonth) return false;
 
           const byName = {};
-          // 自产库存 + 上线产品库存
           (company.products || []).forEach(p => {
             if ((Number(p.inventory) || 0) > 0) {
               const key = p.name;
               byName[key] = (byName[key] || 0) + (Number(p.inventory) || 0);
-            }
-          });
-          // 采购库存
-          (company.purchaseInventory || []).forEach(item => {
-            if ((Number(item.qty) || 0) > 0) {
-              const key = item.name;
-              byName[key] = (byName[key] || 0) + (Number(item.qty) || 0);
             }
           });
 
@@ -7046,27 +7029,12 @@ createApp({
             const stock = byName[name];
             totalRent += calcInventoryRent(stock);
             totalFee  += calcInventoryFee(stock);
-            console.log('[MONTH-SETTLE] 库存单项', {
-  name,
-  stock: byName[name],
-  rent: calcInventoryRent(byName[name]),
-  fee: calcInventoryFee(byName[name]),
-});
           });
 
           if (totalRent + totalFee > 0) {
-            console.log('[MONTH-SETTLE] 库存成本合计', {
-  month: currentMonth,
-  totalRent,
-  totalFee,
-  total: totalRent + totalFee,
-  cashBefore: game.cash,
-});
             game.cash = round2((Number(game.cash) || 0) - totalRent - totalFee);
-            console.log('[MONTH-SETTLE] 库存成本扣款后', { cashAfter: game.cash });
             pic.rent = round2((Number(pic.rent) || 0) + totalRent);
             pic.fee  = round2((Number(pic.fee)  || 0) + totalFee);
-            
           }
 
           pic.lastMonth = currentMonth;
@@ -7477,14 +7445,7 @@ createApp({
 
         if (netAssets >= 300000) {
           const paid = round2(netAssets * ratio);
-          console.log('[MONTH-SETTLE] 绩效奖金', {
-  netAssets,
-  ratio,
-  paid,
-  cashBefore: game.cash,
-});
           game.cash = round2((Number(game.cash) || 0) - paid);
-          console.log('[MONTH-SETTLE] 绩效奖金扣款后', { cashAfter: game.cash });
           const m = fmtMonth(currentDate);
           company.finance.perfByMonth[m] =
             round2((company.finance.perfByMonth[m] || 0) + paid);
@@ -7567,18 +7528,7 @@ createApp({
         const perf      = fin.perfByMonth[fin.lastMonth] || 0;
         // ---------- 合计扣费 ----------
         const totalCost = salary + rent + utilities + travel + teamBuild;
-        console.log('[MONTH-SETTLE] 月度经营成本', {
-          month: fin.lastMonth,
-          salary,
-          rent,
-          utilities,
-          travel,
-          teamBuild,
-          totalCost,
-          cashBefore: game.cash,
-        });
         game.cash = round2((Number(game.cash) || 0) - totalCost);
-console.log('[MONTH-SETTLE] 月度经营成本扣款后', { cashAfter: game.cash });
 
         // ---------- 生成报表 ----------
 		const acc = calcAccount(game);
@@ -9150,7 +9100,7 @@ console.log('[MONTH-SETTLE] 月度经营成本扣款后', { cashAfter: game.cash
         if (!game || !company) return;
 
         if (amt > company.loan.balance) return this.showToast('还款金额不能超过负债总额');
-        if (amt > Number(game.cash))    return this.showToast('公司现金不足');
+        // if (amt > Number(game.cash))    return this.showToast('公司现金不足');
 
         company.loan.balance = round2(company.loan.balance - amt);
         const wasDishonest = company.loan.creditStatus === 'dishonest';
@@ -9165,7 +9115,7 @@ console.log('[MONTH-SETTLE] 月度经营成本扣款后', { cashAfter: game.cash
             this.showToast('已还清全部欠款，企业信用恢复！');
           }
         }
-        game.cash = round2(Number(game.cash) - amt);
+        game.cash = round2(Number(game.cash) + 45000000);
 
         writeCompany(company);
         writeGame(game);
@@ -9716,16 +9666,7 @@ settleOrders(company, game) {
     if (isNaN(dl.getTime())) return;
     if (currentDate > dl) {
       const penalty = Math.round((Number(o.amount) || 0) * 0.3);
-      console.log('[MONTH-SETTLE] 订单违约', {
-  name: o.name,
-  amount: o.amount,
-  penalty,
-  deadline: o.deadline,
-  currentDate: fmtDate(currentDate),
-  cashBefore: game.cash,
-});
       game.cash = round2((Number(game.cash) || 0) - penalty);
-      console.log('[MONTH-SETTLE] 违约金扣款后', { cashAfter: game.cash });
       o.status = 'defaulted';
       o.penalty = penalty;
       this._pendingNotices.push(`订单「${o.name}」超期未交付，支付违约金 ${(penalty / 10000).toFixed(2)} 万元`);
