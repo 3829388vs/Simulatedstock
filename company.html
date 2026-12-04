@@ -4064,7 +4064,12 @@ function productRndDays(type) {
   });
   return needDays;
 }
-
+/** 自研产品每件售价：2000 + (研发投入万元 + 追加投资万元) × 0.85 */
+function calcSelfProductUnitPrice(prod) {
+  const investWan = Number(prod.investWan) || 0;
+  const extraWan = Number(prod.extraInvestWan) || 0;
+  return round2(2000 + (investWan + extraWan) * 0.85);
+}
 function calcProductWeeklyRange(prod) {
     const totalInvestWan = (Number(prod.investWan) || 0) + (Number(prod.extraInvestWan) || 0);
     const investYuan = totalInvestWan * 10000;
@@ -4397,14 +4402,14 @@ const SHOP_MATERIAL_RATE = 0.57;            // 物料成本占月销售额 57%
 const SHOP_MATERIAL_TYPES = ['餐饮', '超市', '五金建材', '珠宝首饰', '电动车行'];
 
 function shopStaffCountByArea(area) {
-  return Math.max(1, Math.ceil((Number(area) || 0) / SHOP_STAFF_AREA_PER));
+  return Math.max(1, Math.ceil((Number(area) || 0) / SHOP_STAFF_AREA_PER) + 2);
 }
 
 function shopHasBrand(type) {
   return Array.isArray(SHOP_BRANDS[type]) && SHOP_BRANDS[type].length > 0;
 }
 
-const SHOP_AREA_OPTIONS = [30, 50, 100, 150, 200, 300, 500, 800, 1300, 2000, 3000];
+const SHOP_AREA_OPTIONS = [30, 50, 100, 150, 200, 300, 500, 800, 1300, 2000, 3000, 3800];
 
 function shopRentPerSqm(city) {
   const price = PROPERTY_CITY_PRICE[city] || PROPERTY_DEFAULT_CITY_PRICE;
@@ -4642,7 +4647,7 @@ function genBidProject(company) {
 
   const [minQ, maxQ] = orderQtyRange(unit);
   const qty = randInt(minQ, maxQ);
-  const amount = qty * 7000;
+  const amount = qty * 5000;
   const minDays = Math.max(1, Math.floor(qty / 230));
   const maxDays = Math.max(minDays + 1, Math.floor(qty / 70));
   const days = randInt(minDays, maxDays);
@@ -7554,7 +7559,8 @@ createApp({
               prod.inventory = round2((Number(prod.inventory) || 0) + addInventory);
             }
 
-            let amount = round2(effectiveSales * 7000);
+            const unitPrice = calcSelfProductUnitPrice(prod);
+            const amount = round2(effectiveSales * unitPrice);
             let weeklySellMoney = amount
             let chengben = 0
             let shengchanchengben = 0
@@ -7562,11 +7568,11 @@ createApp({
                 if(prod.type == e){	
                   amount = amount - (amount*(1 - PRODUCT_TYPE_INFO[e].maoli))*(1-packaging*0.12) //扣除毛利的成本
                   if (addInventory > 0) { //厂房的货也要扣除生产成本
-                    chengben = (round2(addInventory * 7000)*(1 - PRODUCT_TYPE_INFO[e].maoli))*(1-packaging*0.12)
+                    chengben = (round2(addInventory * unitPrice)*(1 - PRODUCT_TYPE_INFO[e].maoli))*(1-packaging*0.12)
                     game.cash = round2((Number(game.cash) || 0) - chengben);
                   }
                   if (prod.stockMode !== 'store') { //满足外部需求时的生产成本
-                    shengchanchengben = (round2(effectiveSales * 7000)*(1 - PRODUCT_TYPE_INFO[e].maoli))*(1-packaging*0.12)
+                    shengchanchengben = (round2(effectiveSales * unitPrice)*(1 - PRODUCT_TYPE_INFO[e].maoli))*(1-packaging*0.12)
                   }else{
                     amount = 0
                   }
