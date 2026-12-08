@@ -467,18 +467,22 @@
    ========================================================================= */
   //  类型值：gun / howitzer / cannon / grenade。
 const WEAPON_DEFS = [
-  { id:'M4A1',  name:'M4A1',         damage:25, ammo:90,  fireRate:300,  sniper:false, price:0,   image:'https://bkimg.cdn.bcebos.com/pic/96dda144ad345982204a0b0a0df431adcaef8462', type:'gun' },
-  { id:'M16',   name:'M16步枪',       damage:20, ammo:60,  fireRate:350,  sniper:false, price:0,   image:'https://nimg.ws.126.net/?url=http%3A%2F%2Fdingyue.ws.126.net%2F2026%2F0118%2Ffeb0bb23j00t927ik002nd000rs00ijm.jpg&thumbnail=660x2147483647&quality=80&type=jpg', type:'gun' },
-  { id:'AK47',  name:'AK-47自动步枪', damage:30, ammo:90,  fireRate:350,  sniper:false, price:500, image:'https://q9.itc.cn/images01/20261019/a885d596cd26460d946cb4371a284e77.jpeg', type:'gun' },
-  { id:'QBZ95', name:'QBZ95自动步枪', damage:20, ammo:120, fireRate:350,  sniper:false, price:500, image:'https://img0.baidu.com/it/u=3410852867,1995130579&fm=253&fmt=auto&app=120&f=JPEG?w=889&h=500', type:'gun' },
-  { id:'AK12',  name:'AK-12自动步枪', damage:27, ammo:90,  fireRate:350,  sniper:false, price:400, image:'https://i2.hdslb.com/bfs/archive/0a0bf6b6df7e89daaad649903d3694ec7a30364e.jpg', type:'gun' },
-  { id:'M16A4', name:'M16A4',        damage:23, ammo:65,  fireRate:300,  sniper:false, price:250, image:'https://q1.itc.cn/images01/20261117/6910ddd053524b37b1655e2e3742e9b7.jpeg', type:'gun' },
+  { id:'M4A1',  name:'M4A1',         damage:25, ammo:90,  fireRate:250,  sniper:false, price:0,   image:'https://bkimg.cdn.bcebos.com/pic/96dda144ad345982204a0b0a0df431adcaef8462', type:'gun' },
+  { id:'M16',   name:'M16步枪',       damage:20, ammo:60,  fireRate:300,  sniper:false, price:0,   image:'https://nimg.ws.126.net/?url=http%3A%2F%2Fdingyue.ws.126.net%2F2026%2F0118%2Ffeb0bb23j00t927ik002nd000rs00ijm.jpg&thumbnail=660x2147483647&quality=80&type=jpg', type:'gun' },
+  { id:'AK47',  name:'AK-47自动步枪', damage:30, ammo:90,  fireRate:300,  sniper:false, price:500, image:'https://q9.itc.cn/images01/20261019/a885d596cd26460d946cb4371a284e77.jpeg', type:'gun' },
+  { id:'QBZ95', name:'QBZ95自动步枪', damage:20, ammo:120, fireRate:300,  sniper:false, price:500, image:'https://img0.baidu.com/it/u=3410852867,1995130579&fm=253&fmt=auto&app=120&f=JPEG?w=889&h=500', type:'gun' },
+  { id:'AK12',  name:'AK-12自动步枪', damage:27, ammo:90,  fireRate:300,  sniper:false, price:400, image:'https://i2.hdslb.com/bfs/archive/0a0bf6b6df7e89daaad649903d3694ec7a30364e.jpg', type:'gun' },
+  { id:'M16A4', name:'M16A4',        damage:23, ammo:65,  fireRate:280,  sniper:false, price:250, image:'https://q1.itc.cn/images01/20261117/6910ddd053524b37b1655e2e3742e9b7.jpeg', type:'gun' },
   { id:'M700',  name:'M700狙击枪',    damage:70, ammo:16,  fireRate:1500, sniper:true,  price:500, image:'https://img2.baidu.com/it/u=2526387904,2368461119&fm=253&fmt=auto&app=138&f=JPEG?w=626&h=382', type:'gun' },
   { id:'SVD',  name:'SVD狙击枪',    damage:100, ammo:18,  fireRate:1500, sniper:true,  price:700, image:'https://bkimg.cdn.bcebos.com/pic/64380cd7912397dda144792327d5a5b7d0a20cf429c6', type:'gun' },
   { id:'M82A1',  name:'M82A1巴雷特',    damage:500, ammo:10,  fireRate:1500, sniper:true,  price:1050, image:'https://q1.itc.cn/images01/20241118/3cbcc2f41d3148528d772470608825ec.png', type:'gun' },
+  { id:'AWM',  name:'AWM狙击步枪',    damage:200, ammo:15,  fireRate:1500, sniper:true,  price:850, image:'https://gaiqiangma.com/source/plugin/hl_gai/static/uploads/weapons/w_18060000011.png', type:'gun' },
   { id:'M24',  name:'M24雷明顿',    damage:150, ammo:20,  fireRate:1500, sniper:true,  price:800, image:'https://5b0988e595225.cdn.sohucs.com/images/20180929/adf22954500f4989ab27107326476121.jpg', type:'gun' },
-  { id:'M249',  name:'M249机枪',      damage:12, ammo:180, fireRate:150,  sniper:false, price:500, image:'https://img1.baidu.com/it/u=2311046867,1571744061&fm=253&fmt=auto&app=138&f=JPEG?w=500&h=333', type:'gun' },
-  { id:'P90',   name:'P90冲锋枪',     damage:10, ammo:150, fireRate:120,  sniper:false, price:300, image:'https://q6.itc.cn/q_70/images03/20250119/4886f1dfe65c48f28a93743bc928784d.jpeg', type:'gun' },
+  { id:'M249',  name:'M249机枪',      damage:12, ammo:180, fireRate:120,  sniper:false, price:500, image:'https://img1.baidu.com/it/u=2311046867,1571744061&fm=253&fmt=auto&app=138&f=JPEG?w=500&h=333', type:'gun' },
+  { id:'jiatelin',  name:'加特林机枪', damage:12, ammo:300, fireRate:40,  sniper:false, price:1000, image:'https://img1.baidu.com/it/u=1711622511,13378685&fm=253&fmt=auto&app=120&f=JPEG?w=949&h=633', type:'gun' },
+    { id:'mark',  name:'马克沁重机枪', damage:10, ammo:250, fireRate:70,  sniper:false, price:800, image:'https://pic.rmb.bdstatic.com/bjh/news/efa65741c81e4239427ad8e334cb039c.png', type:'gun' },
+    { id:'mp5',  name:'MP5冲锋枪', damage:20, ammo:90, fireRate:100,  sniper:false, price:600, image:'https://img1.baidu.com/it/u=3146205002,1284559598&fm=253&fmt=auto&app=138&f=JPEG?w=580&h=413', type:'gun' },
+  { id:'P90',   name:'P90冲锋枪',     damage:10, ammo:150, fireRate:80,  sniper:false, price:300, image:'https://q6.itc.cn/q_70/images03/20250119/4886f1dfe65c48f28a93743bc928784d.jpeg', type:'gun' },
   { id:'howitzer',name:'榴弹炮',   damage:800, ammo:12, fireRate:3000,  sniper:false, price:500, image:'https://bkimg.cdn.bcebos.com/pic/8b82b9014a90f603738d2a3b505ba41bb051f819473f', type:'howitzer' },
   { id:'HE',   name:'杀伤爆破榴弹',   damage:1200, ammo:10, fireRate:4500,  sniper:false, price:600, image:'https://img2.baidu.com/it/u=697047496,2263721370&fm=253&fmt=auto&app=120&f=JPEG?w=901&h=675', type:'cannon' },
   { id:'MPT',   name:'MP-T爆破榴弹',   damage:1400, ammo:10, fireRate:4500,  sniper:false, price:700, image:'https://pic.rmb.bdstatic.com/bjh/261117/beautify/558ed273099c6ee55bb7a2f07b9d3b46.jpeg', type:'cannon' },
@@ -561,6 +565,8 @@ const BATTLE_DEFS = {
   taiyuan: { name:'包围太原',     enemyPlan:{ infantry:20, officer:3, tank2: 1, sgt1: 2, plaArmy: 6,machine: 3 },children:[{ name:'清除宿敌', enemyPlan:{ infantry:10,juji3:2,machine: 3 }}],  bg:'./images/bg_golden.png' },
   wyzz: { name:'皖豫之战',     enemyPlan:{ infantry:28, officer:5, tank: 2, tank2: 1, sgt1: 2, plaArmy: 10,machine: 4, special: 2 },children:[{ name:'最后的大决战', enemyPlan:{ infantry:15,juji3:2,juji2:2,machine: 3,tank3: 1, sgt2: 3, sgt1: 2 }}],  bg:'./images/villege.png' },
   hhzy: { name:'淮海战役-孟良崮',     enemyPlan:{ infantry:35, officer:5, tank: 2, sgt1: 5, plaArmy: 5,machine: 8, special: 3 },children:[{ name:'清除宿敌', enemyPlan:{ infantry:15,juji3:2,juji2:2,machine: 1,tank3: 1, sgt2: 3, sgt1: 2, sgt3: 5 }}],  bg:'./images/bg_623.png' },
+  hhzymain: { name:'淮海战役-主战场',     enemyPlan:{ infantry:50, officer:10, tank: 5, sgt1: 8, sgt1: 8, sgt1: 8, plaArmy: 8,machine: 12, special: 6,fighter:1,fighter2:1,juji3:5,juji2:3 },children:[{ name:'清除宿敌', enemyPlan:{plaArmy: 10, infantry:25,juji3:2,juji2:2,machine: 5,tank3: 2,tank: 6, sgt2: 3, sgt1: 8, sgt3: 5,fighter2:1 }},{ name:'解放', enemyPlan:{plaArmy: 2, infantry:5,juji3:1,juji2:1,machine: 8,tank2: 1,tank: 1, sgt2: 2 }}],  bg:'./images/bg_623.png' },
+  pjzym: { name:'平津战役',     enemyPlan:{ infantry:30, officer:20, tank: 5, sgt1: 5, sgt1: 5, sgt1: 5, plaArmy: 5,machine: 5, special: 6,fighter:1,fighter2:2,juji3:5,juji2:3 },children:[{ name:'副战场', enemyPlan:{infantry:10, officer:10, tank: 2, sgt1: 3, sgt1: 3, sgt1: 3, plaArmy: 2,machine: 8, special: 9,fighter:1,fighter2:1,juji3:1,juji2:2 }}],  bg:'./images/pingjin.jpg' },
 
 };
 const COVER_IMAGE = 'https://pic.ibaotu.com/23/05/18/yay/12/14220854_5cd5046.jpg!ww7002';
@@ -666,11 +672,22 @@ function fireBullet(u){
   else if (type === 'grenade')  spd = 200;
   else                          spd = 800;
 
-  const bx = u.x + Math.cos(u.angle)*9;
-  const by = u.y + Math.sin(u.angle)*9;
+  /* 非玩家单位：每次开火在目标 X 上随机偏移，最大 ±32px */
+  let fireAngle = u.angle;
+  if (!u.isPlayer){
+    const t = nearestEnemy(u);
+    if (t){
+      const offsetX = (Math.random() * 2 - 1) * 38;
+      fireAngle = Math.atan2(t.y - u.y, (t.x + offsetX) - u.x);
+      u.angle = fireAngle;   // 同步枪口朝向，便于渲染
+    }
+  }
+
+  const bx = u.x + Math.cos(fireAngle)*9;
+  const by = u.y + Math.sin(fireAngle)*9;
   G.bullets.push({
     x:bx, y:by,
-    vx:Math.cos(u.angle)*spd, vy:Math.sin(u.angle)*spd,
+    vx:Math.cos(fireAngle)*spd, vy:Math.sin(fireAngle)*spd,
     side:u.side, damage:w.damage, owner:u, life:6,
     weaponType: type,
     explosive: (type === 'howitzer' || type === 'cannon' || type === 'grenade'),
