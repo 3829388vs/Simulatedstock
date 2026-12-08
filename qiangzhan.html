@@ -1,0 +1,1633 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no,viewport-fit=cover">
+<title>刺激战场</title>
+<script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  html,body{margin:0;padding:0;height:100%;background:#15181c;color:#e8eef4;overflow:hidden;
+    font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;}
+  #app{height:100%;position:fixed;inset:0;background:url('./images/indexBg.jpeg') center/cover no-repeat fixed;}
+  [v-cloak]{display:none;}
+
+  .screen{position:absolute;inset:0;overflow-y:auto;-webkit-overflow-scrolling:touch;
+    padding:18px 16px 40px;display:flex;flex-direction:column;align-items:center;}
+  .title{font-size:40px;font-weight:800;letter-spacing:6px;margin:28px 0 6px;
+    background:linear-gradient(90deg,#ffd54f,#ff8a65);-webkit-background-clip:text;background-clip:text;color:transparent;}
+  .subtitle{font-size:16px;color:#e4e4e4;margin-bottom:22px;}
+  h2{font-size:22px;margin:10px 0 16px;}
+  .btn-col{display:flex;flex-direction:column;width:100%;max-width:340px;}
+    button{
+    background:transparent;color:#fff;
+    border:2px solid rgba(255,255,255,.85);
+    border-radius:10px;padding:13px 20px;font-size:16px;margin:5px 0;
+    cursor:pointer;font-family:inherit;
+    transition:transform .18s ease, box-shadow .18s ease, background .18s ease;
+    box-shadow:0 2px 0 rgba(0,0,0,.25);
+    position:relative;
+  }
+  button:active{filter:brightness(.82);}
+  /* 悬停：略微放大 + 抖动 */
+  button:hover{
+    transform:scale(1.06);
+    background:rgba(255,255,255,.12);
+    box-shadow:0 4px 14px rgba(0,0,0,.35);
+    animation:btnShake .35s ease-in-out;
+  }
+  @keyframes btnShake{
+    0%{ transform:scale(1.06) translate(0,0); }
+    20%{ transform:scale(1.06) translate(-2px,1px); }
+    40%{ transform:scale(1.06) translate(2px,-1px); }
+    60%{ transform:scale(1.06) translate(-1.5px,-1px); }
+    80%{ transform:scale(1.06) translate(1.5px,1px); }
+    100%{ transform:scale(1.06) translate(0,0); }
+  }
+  button.big{font-size:18px;padding:15px;}
+  button.gray{
+    background:transparent;color:#fff;
+    border:2px solid rgba(255,255,255,.7);
+  }
+  button.small{padding:7px 13px;font-size:13px;margin:3px;border-width:1.5px;}
+  button:disabled{
+    background:transparent;color:#8a939c;
+    border-color:rgba(255,255,255,.25);
+    cursor:not-allowed;box-shadow:none;
+  }
+  button:disabled:hover{
+    transform:none;animation:none;background:transparent;box-shadow:none;
+  }
+  .combo-btns{
+    display:flex;flex-wrap:wrap;justify-content:center;gap:6px;
+    width:100%;max-width:520px;margin-bottom:14px;
+  }
+  .combo-btns button{margin:0;flex:1 1 auto;min-width:140px;}
+  .card{width:100%;max-width:520px;background:#1e232a;border-radius:12px;padding:12px;
+    margin-bottom:14px;border:1px solid #2c343d;}
+  .row{display:flex;justify-content:space-between;align-items:center;padding:12px 6px;
+    border-bottom:1px solid #2a323b;cursor:pointer;font-size:15px;}
+  .row:last-child{border-bottom:none;}
+  .check{color:#7cf07c;font-weight:700;}
+  .empty{color:#7b8a99;margin:26px 0;font-size:15px;}
+  .list{width:100%;max-width:520px;}
+  .item{display:flex;align-items:center;gap:12px;background:#1e232a;border:1px solid #2c343d;
+    border-radius:12px;padding:10px;margin-bottom:10px;}
+  .wimg{width:84px;height:84px;object-fit:contain;border-radius:8px;background:#11151a;flex:none;}
+  .info{flex:1;min-width:0;}
+  .wname{font-size:16px;font-weight:700;margin-bottom:4px;}
+  .wattr{font-size:12.5px;color:#93a6b8;line-height:1.5;}
+  .price{color:#ffd54f;font-weight:700;}
+
+  /* ====== 游戏界面 ====== */
+  #gameWrap{position:absolute;inset:0;overflow:hidden;touch-action:none;}
+  #gameCanvas{display:block;width:100%;height:100%;}
+  .hud{position:absolute;inset:0;pointer-events:none;}
+  .hud-top{position:absolute;top:0;left:0;right:0;display:flex;justify-content:space-between;
+    padding:8px 12px;font-size:13px;color:#dfe9f3;text-shadow:0 1px 2px #000;
+    background:linear-gradient(180deg,rgba(0,0,0,.5),transparent);}
+  .hud-top b{color:#ffd54f;}
+  .hud-btn{position:absolute;pointer-events:auto;}
+  .loadout-btn{top:34px;right:12px;padding:8px 14px;font-size:13px;background:#3d6ea8;}
+  .dpad{position:absolute;left:14px;bottom:22px;width:150px;height:150px;pointer-events:none;}
+  .dpad button{position:absolute;pointer-events:auto;width:50px;height:50px;border-radius:12px;
+    background:rgba(60,80,100,.78);font-size:20px;padding:0;margin:0;display:flex;
+    align-items:center;justify-content:center;border:1px solid rgba(255,255,255,.18);}
+  .dpad .up{left:50px;top:0;}
+  .dpad .left{left:0;top:50px;}
+  .dpad .right{left:100px;top:50px;}
+  .dpad .down{left:50px;top:100px;}
+  .fire-btn{position:absolute;right:18px;bottom:34px;width:92px;height:92px;border-radius:50%;
+    background:radial-gradient(circle at 35% 30%,#ff6b5a,#b52c1f);font-size:18px;font-weight:700;
+    pointer-events:auto;border:2px solid rgba(255,255,255,.25);margin:0;padding:0;}
+  .fire-btn:active{filter:brightness(.8);}
+  .card, .item, .modal{
+    background:rgba(20,26,33,.72);
+    backdrop-filter:blur(4px);
+    -webkit-backdrop-filter:blur(4px);
+  }
+  /* ====== 弹窗 ====== */
+  .modal-mask{position:absolute;inset:0;background:rgba(0,0,0,.72);display:flex;
+    align-items:center;justify-content:center;padding:32px;z-index:50;}
+  .modal{background:#1b2027;border:1px solid #2f3945;border-radius:14px;padding:32px;
+    width:100%;max-width:520px;max-height:86vh;overflow-y:auto;}
+  .tabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px;}
+  .tabs button{margin:0;padding:8px 14px;font-size:14px;background:#333e4a;}
+  .tabs button.active{background:#2f7d4f;}
+  .stat{font-size:14px;color:#b8c8d8;line-height:1.9;}
+  .stat b{color:#ffd54f;}
+  .toast{position:absolute;left:50%;top:14%;transform:translateX(-50%);background:rgba(0,0,0,.85);
+    color:#fff;padding:10px 18px;border-radius:20px;font-size:14px;z-index:99;pointer-events:none;}
+  .result-big{font-size:38px;font-weight:800;margin:40px 0 12px;}
+  .win{color:#7cf07c;}.lose{color:#ff6b6b;}
+    .battle-item{ align-items:flex-start; }
+  .bg-thumb{
+    width:112px; height:63px; flex:none; border-radius:8px; overflow:hidden;
+    background:#11151a; border:1px solid #2c343d;
+    display:flex; align-items:center; justify-content:center;
+  }
+  .bg-thumb img{ width:100%; height:100%; object-fit:cover; display:block; }
+  .bg-thumb-empty{ font-size:11px; color:#5d6b79; }
+    .battle-ctrl{
+    position:absolute;left:12px;top:76px;
+    display:flex;flex-direction:column;gap:8px;
+    pointer-events:auto;z-index:5;
+  }
+  .battle-ctrl button{
+    padding:8px 14px;font-size:13px;margin:0;
+    background:rgba(40,60,80,.82) !important;
+    border:1px solid rgba(255,255,255,.45) !important;
+    border-radius:8px;box-shadow:none;
+    color:#dfe9f3;
+  }
+  .battle-ctrl button:hover{
+    transform:none;animation:none;
+    background:rgba(50,75,100,.92) !important;
+  }
+  .battle-ctrl button.active{
+    background:rgba(47,125,79,.9) !important;
+    border-color:#7cf07c !important;
+    color:#fff;
+  }
+  @media (max-width:420px){
+    .bg-thumb{ width:88px; height:49.5px; }
+  }
+</style>
+</head>
+<body>
+<div id="app" v-cloak>
+
+  <!-- ==================== 主菜单 ==================== -->
+  <div v-if="screen==='menu'" class="screen">
+    <div class="title">刺激战场</div>
+    <div class="subtitle">💰 我的金钱：<b style="color:#ffd54f">{{ money }}</b> 元</div>
+    <div class="btn-col">
+      <button class="big" @click="screen='battle-select'">开始游戏</button>
+      <button class="big" @click="screen='settings'">游戏设置</button>
+      <button class="big" @click="screen='warehouse'">我的仓库</button>
+      <button class="big" @click="screen='soldiers'">我的士兵</button>
+      <button class="big" @click="screen='hire'">雇佣</button>
+      <button class="big" @click="screen='weapons'">武器大全</button>
+      <button class="big" @click="screen='shop'">商店</button>
+    </div>
+  </div>
+
+  <!-- ==================== 游戏设置 ==================== -->
+  <div v-if="screen==='settings'" class="screen">
+    <h2>游戏设置</h2>
+    <div class="card">
+      <div class="row" @click="setMode('mobile')">
+        <span>📱 手机模式（方向键 + 射击按钮）</span>
+        <span class="check" v-if="mobileMode">✔</span>
+      </div>
+      <div class="row" @click="setMode('pc')">
+        <span>💻 电脑模式（WASD 移动 + 鼠标射击）</span>
+        <span class="check" v-if="!mobileMode">✔</span>
+      </div>
+    </div>
+    <button class="gray" @click="screen='menu'">返回</button>
+  </div>
+
+  <!-- ==================== 我的仓库 ==================== -->
+  <div v-if="screen==='warehouse'" class="screen">
+    <h2>我的仓库</h2>
+
+    <!-- 选择要装备的人员 -->
+    <div class="card" style="max-width:520px">
+      <div style="font-size:13px;color:#9fb3c8;margin-bottom:8px">选择要装备的人员：</div>
+      <div class="tabs" style="margin-bottom:0">
+        <button :class="{active: whSel==='player'}" @click="whSel='player'">👤 我</button>
+        <button v-for="s in roster.soldiers" :key="s.id"
+          :class="{active: whSel===s.id}" @click="whSel=s.id">{{ s.name }}</button>
+      </div>
+      <div v-if="whUnit" class="stat" style="margin-top:10px">
+        当前武器：<b>{{ weaponMap[whUnit.weaponId].name }}</b>
+        （伤害 {{weaponMap[whUnit.weaponId].damage}} · 弹量 {{weaponMap[whUnit.weaponId].ammo}}）
+      </div>
+    </div>
+
+    <div v-if="warehouse.length===0" class="empty">仓库空空如也，去商店买点武器吧～</div>
+    <div class="list">
+      <div v-for="(wid,i) in warehouse" :key="i" class="item">
+        <img class="wimg" :src="imgOf(wid)" alt="">
+        <div class="info">
+          <div class="wname">{{ weaponMap[wid].name }}</div>
+          <div class="wattr">类型 {{weaponTypeName(wid.type)}} · 伤害 {{wid.damage}} · 弹量 {{wid.ammo}} · 射速 {{wid.fireRate}}ms</div>
+        </div>
+        <button class="small" @click="equipInWarehouse(i)">装备</button>
+      </div>
+    </div>
+    <button class="gray" @click="screen='menu'">返回</button>
+  </div>
+
+  <!-- ==================== 我的士兵 ==================== -->
+  <div v-if="screen==='soldiers'" class="screen">
+    <h2>我的士兵</h2>
+    <div class="list">
+      <div class="item">
+        <img class="wimg" :src="unitImg(roster.player.unitType)" alt="">
+        <div class="info">
+          <div class="wname">👤 我（主角）</div>
+          <div class="wattr">生命值 {{roster.player.maxHp}} · 武器 {{weaponMap[roster.player.weaponId].name}}<br>
+            伤害 {{weaponMap[roster.player.weaponId].damage}} · 弹量 {{weaponMap[roster.player.weaponId].ammo}}</div>
+        </div>
+      </div>
+      <div v-for="s in roster.soldiers" :key="s.id" class="item">
+        <img class="wimg" :src="unitImg(s.unitType)" alt="">
+        <div class="info">
+          <div class="wname">🪖 {{ s.name }}</div>
+          <div class="wattr">生命值 {{s.maxHp}} · 武器 {{weaponMap[s.weaponId].name}}<br>
+            伤害 {{weaponMap[s.weaponId].damage}} · 弹量 {{weaponMap[s.weaponId].ammo}}</div>
+        </div>
+      </div>
+    </div>
+    <button class="gray" @click="screen='menu'">返回</button>
+  </div>
+  <!-- ==================== 雇佣 ==================== -->
+  <div v-if="screen==='hire'" class="screen">
+    <h2>雇佣士兵</h2>
+    
+    <div class="subtitle">💰 我的金钱：<b style="color:#ffd54f">{{ money }}</b> 元</div>
+    <div class="combo-btns">
+      <button class="small" @click="hireCombo('brigade')">雇佣一个合成旅</button>
+      <button class="small" @click="hireCombo('heavyBrigade')">雇佣一个重装旅</button>
+      <button class="small" @click="hireCombo('division')">雇佣一个师团</button>
+      <button class="small" @click="hireCombo('infantryDivision')">雇佣一个步兵师</button>
+      <button class="small" @click="hireCombo('heavyCorps')">雇佣一个重装军</button>
+    </div>
+    <div class="list">
+      <div v-for="(u, key) in hireList" :key="key" class="item">
+        <img class="wimg" :src="unitImg(key)" alt="">
+        <div class="info">
+          <div class="wname">{{ u.name }}</div>
+          <div class="wattr">
+            生命 {{u.hp}} · 速度 {{u.speed}} · 武器 {{weaponMap[u.weaponId].name}}<br>
+            <span class="price">{{u.price}} 元/人</span>
+          </div>
+        </div>
+        <div style="text-align:right">
+          <div style="display:flex;align-items:center;gap:6px;margin-bottom:6px">
+            <button class="small" @click="decHire(key)">-</button>
+            <span style="min-width:24px;text-align:center">{{ hireCounts[key] || 1 }}</span>
+            <button class="small" @click="incHire(key)">+</button>
+          </div>
+          <button class="small" :disabled="money < u.price * (hireCounts[key]||1)"
+            @click="hire(key)">雇佣</button>
+        </div>
+      </div>
+    </div>
+    <button class="gray" @click="screen='menu'">返回</button>
+  </div>
+  <!-- ==================== 武器大全 ==================== -->
+  <div v-if="screen==='weapons'" class="screen">
+    <h2>武器大全</h2>
+    <div class="list">
+      <div v-for="w in weaponList" :key="w.id" class="item" @click="detailWeapon = w">
+        <img class="wimg" :src="imgOf(w.id)" alt="">
+        <div class="info">
+          <div class="wname">{{ w.name }} <span v-if="w.sniper" style="color:#ff9800;font-size:12px">[狙击枪]</span></div>
+          <div class="wattr">类型 {{weaponTypeName(w.type)}} · 伤害 {{w.damage}} · 弹量 {{w.ammo}} · 射速 {{w.fireRate}}ms</div>
+        </div>
+        <div class="price" v-if="w.price>0">{{ w.price }}元</div>
+        <div class="price" v-else style="color:#7b8a99">基础</div>
+      </div>
+    </div>
+    <button class="gray" @click="screen='menu'">返回</button>
+  </div>
+
+  <!-- ==================== 商店 ==================== -->
+  <div v-if="screen==='shop'" class="screen">
+    <h2>商店 · 金钱 <span class="price">{{ money }}</span> 元</h2>
+    <div class="list">
+      <div v-for="w in shopList" :key="w.id" class="item">
+        <img class="wimg" :src="imgOf(w.id)" alt="">
+        <div class="info">
+          <div class="wname">{{ w.name }}</div>
+          <div class="wattr">类型 {{weaponTypeName(w.type)}} · 伤害 {{w.damage}} · 弹量 {{w.ammo}} · 射速 {{w.fireRate}}ms<span v-if="w.sniper"> · 单发</span></div>
+        </div>
+        <div style="text-align:right">
+          <div class="price" style="margin-bottom:6px">{{ w.price }}元</div>
+          <button class="small" :disabled="money < w.price" @click="buy(w)">购买</button>
+        </div>
+      </div>
+    </div>
+    <button class="gray" @click="screen='menu'">返回</button>
+  </div>
+
+  <!-- ==================== 选择战场 ==================== -->
+  <div v-if="screen==='battle-select'" class="screen">
+    <h2>选择战场</h2>
+    <div class="list">
+            <div v-for="(b,key) in battleDefs" :key="key" class="item battle-item" @click="startBattle(key)">
+        <div class="bg-thumb">
+          <img v-if="b.bg" :src="b.bg" alt="">
+          <div v-else class="bg-thumb-empty">无背景</div>
+        </div>
+        <div class="info">
+          <div class="wname">{{ b.name }}</div>
+          <div class="wattr">
+            敌方：
+            <span v-for="(cnt,ut) in b.enemyPlan" :key="ut">
+              {{ unitName(ut) }} {{ cnt }} 人&nbsp;
+            </span>
+            <span v-if="b.children && b.children.length">
+              · 共 {{ 1 + b.children.length }} 个阶段
+            </span>
+            <br>
+            胜利奖励：{{ battleReward(b) }} 元 · 失败扣除 150 元
+          </div>
+        </div>
+        <div style="font-size:26px">⚔️</div>
+      </div>
+    </div>
+    <button class="gray" @click="screen='menu'">返回</button>
+  </div>
+
+  <!-- ==================== 战斗结果 ==================== -->
+  <div v-if="screen==='result'" class="screen">
+    <div class="result-big" :class="result.win?'win':'lose'">{{ result.win ? '胜 利 !' : '失 败' }}</div>
+        <div class="subtitle">本战役金钱结算：
+      <b :style="{color: result.gain>=0 ? '#7cf07c' : '#ff6b6b'}">
+        {{ result.gain>=0 ? '+' : '' }}{{ result.gain }}
+      </b> 元
+    </div>
+    <div class="subtitle">当前金钱：<b style="color:#ffd54f">{{ money }}</b> 元</div>
+    <button class="big" style="max-width:300px;width:100%" @click="screen='menu'">返回主菜单</button>
+  </div>
+
+  <!-- ==================== 游戏画面 ==================== -->
+  <div v-if="screen==='game'" id="gameWrap">
+    <canvas id="gameCanvas" ref="canvas"
+      @pointerdown="onCanvasDown"
+      @pointermove="onCanvasMove"
+      @pointerup="onCanvasUp"
+      @pointercancel="onCanvasUp"
+      @contextmenu.prevent></canvas>
+
+    <div class="hud">
+      <div class="hud-top">
+        <span>我方 <b>{{ allyAlive }}</b> / 敌方 <b>{{ enemyAlive }}</b></span>
+        <span>
+          弹药 <b>{{ playerAmmo }}</b>
+          <span v-if="playerReloading" style="color:#ffd54f"> · 装弹中…</span>
+          · {{ weaponMap[playerWeapon].name }}
+        </span>
+      </div>
+      <div class="battle-ctrl">
+        <button :class="{active: followPlayer}" @click="toggleFollow(true)">向我靠近</button>
+        <button :class="{active: !followPlayer}" @click="toggleFollow(false)">自由移动</button>
+      </div>
+      <button class="hud-btn loadout-btn" @click="openLoadout">我的装配</button>
+
+      <div v-if="mobileMode" class="dpad">
+        <button class="up"    @pointerdown="pad('up',1)"    @pointerup="pad('up',0)"    @pointerleave="pad('up',0)"  @pointercancel="pad('up',0)">▲</button>
+        <button class="left"  @pointerdown="pad('left',1)"  @pointerup="pad('left',0)"  @pointerleave="pad('left',0)" @pointercancel="pad('left',0)">◀</button>
+        <button class="right" @pointerdown="pad('right',1)" @pointerup="pad('right',0)" @pointerleave="pad('right',0)" @pointercancel="pad('right',0)">▶</button>
+        <button class="down"  @pointerdown="pad('down',1)"  @pointerup="pad('down',0)"  @pointerleave="pad('down',0)" @pointercancel="pad('down',0)">▼</button>
+      </div>
+
+      <button v-if="mobileMode" class="fire-btn"
+        @pointerdown.stop="fireBtn(1)"
+        @pointerup.stop="fireBtn(0)"
+        @pointerleave="fireBtn(0)"
+        @pointercancel="fireBtn(0)">射击</button>
+    </div>
+    <div v-if="transition.active" class="modal-mask" style="pointer-events:auto">
+      <div class="modal" style="text-align:center;max-width:360px">
+        <h2 style="margin-top:0">战场清理中</h2>
+        <div class="subtitle" style="margin-bottom:10px">{{ transition.countdown }} 秒后进入下一战场</div>
+        <div style="font-size:18px;color:#ffd54f">{{ transition.nextName }}</div>
+      </div>
+    </div>
+    <!-- 我的装配弹窗 -->
+    <div v-if="showLoadout" class="modal-mask">
+      <div class="modal">
+        <h2 style="margin-top:0">我的装配</h2>
+        <div class="tabs">
+          <button v-for="u in loadoutUnits" :key="u.key"
+            :class="{active: loadoutSel===u.key}" @click="loadoutSel=u.key">{{ u.name }}</button>
+        </div>
+
+        <div v-if="curUnit" class="card" style="max-width:none">
+          <div class="stat">
+            生命值：<b>{{ curUnit.maxHp }}</b><br>
+            当前武器：<b>{{ weaponMap[curUnit.weaponId].name }}</b><br>
+            子弹伤害：<b>{{ weaponMap[curUnit.weaponId].damage }}</b><br>
+            装弹量：<b>{{ weaponMap[curUnit.weaponId].ammo }}</b><br>
+            射速：<b>{{ weaponMap[curUnit.weaponId].fireRate }}</b> 毫秒/发
+            类型：<b>{{ weaponTypeName(weaponMap[curUnit.weaponId].type) }}</b><br>
+            <span v-if="weaponMap[curUnit.weaponId].sniper">（狙击枪：单发，不可连射）</span>
+          </div>
+        </div>
+
+        <h3 style="font-size:15px;color:#9fb3c8;margin:14px 0 8px">我的仓库</h3>
+        <div v-if="warehouse.length===0" class="empty" style="margin:10px 0">仓库是空的</div>
+        <div v-for="(wid,i) in warehouse" :key="i" class="item">
+          <img class="wimg" :src="imgOf(wid)" alt="">
+          <div class="info">
+            <div class="wname">{{ weaponMap[wid].name }}</div>
+            <div class="wattr">伤害 {{weaponMap[wid].damage}} · 弹量 {{weaponMap[wid].ammo}} · 射速 {{weaponMap[wid].fireRate}}ms</div>
+          </div>
+          <button class="small" @click="equip(i)">装备</button>
+        </div>
+
+        <button class="gray" style="width:100%;margin-top:14px" @click="closeLoadout">关闭</button>
+      </div>
+    </div>
+
+    <div v-if="toastMsg" class="toast">{{ toastMsg }}</div>
+  </div>
+
+  <!-- 武器详情弹窗 -->
+  <div v-if="detailWeapon" class="modal-mask" @click.self="detailWeapon=null">
+    <div class="modal">
+      <img :src="imgOf(detailWeapon.id)" style="width:100%;height:120px;object-fit:contain;background:#11151a;border-radius:10px">
+      <h2 style="margin:12px 0 6px">{{ detailWeapon.name }}</h2>
+      <div class="stat">
+        子弹伤害：<b>{{ detailWeapon.damage }}</b><br>
+        装弹量：<b>{{ detailWeapon.ammo }}</b><br>
+        射速：<b>{{ detailWeapon.fireRate }}</b> 毫秒/发<br>
+        类型：<b>{{ detailWeapon.sniper ? '狙击枪（单发）' : '自动步枪/冲锋枪（可连射）' }}</b><br>
+        价格：<b>{{ detailWeapon.price>0 ? detailWeapon.price+' 元' : '基础武器（非卖品）' }}</b>
+        类型：<b>{{ weaponTypeName(detailWeapon.type) }}</b><br>
+      </div>
+      <button class="gray" style="width:100%;margin-top:14px" @click="detailWeapon=null">关闭</button>
+    </div>
+  </div>
+
+  <div v-if="toastMsg && screen!=='game'" class="toast">{{ toastMsg }}</div>
+</div>
+
+<script>
+/* =========================================================================
+   武器数据
+   ★★★ 图片自定义：把下面每把武器的 image 字段换成你自己的网络图片地址即可 ★★★
+        例：image: 'https://xxx.com/ak47.png'
+        留空 '' 会显示自动生成的占位图。
+   ========================================================================= */
+  //  类型值：gun / howitzer / cannon / grenade。
+const WEAPON_DEFS = [
+  { id:'M4A1',  name:'M4A1',         damage:25, ammo:90,  fireRate:300,  sniper:false, price:0,   image:'https://bkimg.cdn.bcebos.com/pic/96dda144ad345982204a0b0a0df431adcaef8462', type:'gun' },
+  { id:'M16',   name:'M16步枪',       damage:20, ammo:60,  fireRate:350,  sniper:false, price:0,   image:'https://nimg.ws.126.net/?url=http%3A%2F%2Fdingyue.ws.126.net%2F2026%2F0118%2Ffeb0bb23j00t927ik002nd000rs00ijm.jpg&thumbnail=660x2147483647&quality=80&type=jpg', type:'gun' },
+  { id:'AK47',  name:'AK-47自动步枪', damage:30, ammo:90,  fireRate:350,  sniper:false, price:500, image:'https://q9.itc.cn/images01/20261019/a885d596cd26460d946cb4371a284e77.jpeg', type:'gun' },
+  { id:'QBZ95', name:'QBZ95自动步枪', damage:20, ammo:120, fireRate:350,  sniper:false, price:500, image:'https://img0.baidu.com/it/u=3410852867,1995130579&fm=253&fmt=auto&app=120&f=JPEG?w=889&h=500', type:'gun' },
+  { id:'AK12',  name:'AK-12自动步枪', damage:27, ammo:90,  fireRate:350,  sniper:false, price:400, image:'https://i2.hdslb.com/bfs/archive/0a0bf6b6df7e89daaad649903d3694ec7a30364e.jpg', type:'gun' },
+  { id:'M16A4', name:'M16A4',        damage:23, ammo:65,  fireRate:300,  sniper:false, price:250, image:'https://q1.itc.cn/images01/20261117/6910ddd053524b37b1655e2e3742e9b7.jpeg', type:'gun' },
+  { id:'M700',  name:'M700狙击枪',    damage:70, ammo:16,  fireRate:1500, sniper:true,  price:500, image:'https://img2.baidu.com/it/u=2526387904,2368461119&fm=253&fmt=auto&app=138&f=JPEG?w=626&h=382', type:'gun' },
+  { id:'SVD',  name:'SVD狙击枪',    damage:100, ammo:18,  fireRate:1500, sniper:true,  price:700, image:'https://bkimg.cdn.bcebos.com/pic/64380cd7912397dda144792327d5a5b7d0a20cf429c6', type:'gun' },
+  { id:'M82A1',  name:'M82A1巴雷特',    damage:500, ammo:10,  fireRate:1500, sniper:true,  price:1050, image:'https://q1.itc.cn/images01/20241118/3cbcc2f41d3148528d772470608825ec.png', type:'gun' },
+  { id:'M24',  name:'M24雷明顿',    damage:150, ammo:20,  fireRate:1500, sniper:true,  price:800, image:'https://5b0988e595225.cdn.sohucs.com/images/20180929/adf22954500f4989ab27107326476121.jpg', type:'gun' },
+  { id:'M249',  name:'M249机枪',      damage:12, ammo:180, fireRate:150,  sniper:false, price:500, image:'https://img1.baidu.com/it/u=2311046867,1571744061&fm=253&fmt=auto&app=138&f=JPEG?w=500&h=333', type:'gun' },
+  { id:'P90',   name:'P90冲锋枪',     damage:10, ammo:150, fireRate:120,  sniper:false, price:300, image:'https://q6.itc.cn/q_70/images03/20250119/4886f1dfe65c48f28a93743bc928784d.jpeg', type:'gun' },
+  { id:'howitzer',name:'榴弹炮',   damage:800, ammo:12, fireRate:3000,  sniper:false, price:500, image:'https://bkimg.cdn.bcebos.com/pic/8b82b9014a90f603738d2a3b505ba41bb051f819473f', type:'howitzer' },
+  { id:'HE',   name:'杀伤爆破榴弹',   damage:1200, ammo:10, fireRate:4500,  sniper:false, price:600, image:'https://img2.baidu.com/it/u=697047496,2263721370&fm=253&fmt=auto&app=120&f=JPEG?w=901&h=675', type:'cannon' },
+  { id:'MPT',   name:'MP-T爆破榴弹',   damage:1400, ammo:10, fireRate:4500,  sniper:false, price:700, image:'https://pic.rmb.bdstatic.com/bjh/261117/beautify/558ed273099c6ee55bb7a2f07b9d3b46.jpeg', type:'cannon' },
+  { id:'HESH',   name:'HESH碎甲弹',   damage:1600, ammo:10, fireRate:4500,  sniper:false, price:900, image:'https://i1.hdslb.com/bfs/archive/cc643ff5e01139908ea44df91e8d1358856a4f34.jpg', type:'cannon' },
+  { id:'grenade',   name:'手榴弹',   damage:500, ammo:15, fireRate:2000,  sniper:false, price:500, image:'https://q2.itc.cn/images01/20250107/d333173bc25a44daaab597c13bcffa53.jpeg', type:'grenade' },
+  { id:'grenadeHeight',   name:'高爆手雷',   damage:800, ammo:15, fireRate:2000,  sniper:false, price:900, image:'https://pics4.baidu.com/feed/5d6034a85edf8db16d460db29b3dff44574e74ae.jpeg@f_auto?token=7574490961f268c126b93c8cbce176ce', type:'grenade' },
+];
+/* =========================================================================
+   兵种数据
+   ★★★ 图片为本地相对路径，按实际文件位置修改 ★★★
+   speed：移动速度 px/秒（基准：步兵 95）
+   size：战斗时显示大小（px，即图片宽高）
+   price：雇佣单价
+   ========================================================================= */
+const UNIT_DEFS = {
+  player:    { name:'我',           weaponId:'M4A1',  hp:500,  speed:90, size:32, price:0,    image:'./images/player.png' },
+  infantry:  { name:'步兵',         weaponId:'M16',   hp:100,  speed:60,  size:32, price:60,  image:'./images/infantry.png' },
+  scout:     { name:'侦察兵',       weaponId:'P90',   hp:100,  speed:120, size:22, price:90,  image:'./images/scout.png' },
+  machine:   { name:'机枪兵',       weaponId:'M249',  hp:150,  speed:30,  size:38, price:150,  image:'./images/machine.png' },
+  juji:   { name:'狙击手',       weaponId:'M700',  hp:80,  speed:36,  size:32, price:300,  image:'./images/juji.png' },
+  juji2:   { name:'特种狙击手',       weaponId:'SVD',  hp:100,  speed:50,  size:32, price:400,  image:'./images/juji.png' },
+  juji3:   { name:'狙击精英',       weaponId:'M24',  hp:150,  speed:50,  size:32, price:500,  image:'./images/juji.png' },
+  officer:   { name:'长官',         weaponId:'AK47',  hp:200,  speed:70,  size:32, price:200,  image:'./images/officer.png' },
+  sgt3:      { name:'三级军士长',   weaponId:'AK47',  hp:300,  speed:70,  size:32, price:300,  image:'./images/sgt3.png' },
+  sgt2:      { name:'二级军士长',   weaponId:'AK47',  hp:400,  speed:90,  size:32, price:500,  image:'./images/sgt2.png' },
+  sgt1:      { name:'一级军士长',   weaponId:'AK47',  hp:600,  speed:110,  size:32, price:700,  image:'./images/sgt1.png' },
+  plaArmy:   { name:'人民军陆军',   weaponId:'QBZ95', hp:200,  speed:95,  size:32, price:200,  image:'./images/special.png' },
+  plaNavy:   { name:'人民军海军',   weaponId:'QBZ95', hp:200,  speed:95,  size:32, price:200,  image:'./images/pla_navy.png' },
+  plaAir:    { name:'人民军空军',   weaponId:'M16A4', hp:100,  speed:95, size:32, price:200,  image:'./images/pla_air.png' },
+  special:   { name:'特种兵',       weaponId:'QBZ95', hp:800,  speed:110, size:32, price:900,  image:'./images/special.png' },
+  seal:      { name:'海豹突击队',   weaponId:'M4A1',  hp:1000, speed:120, size:32, price:1000, image:'./images/seal.png' },
+  tank:      { name:'普通坦克',   weaponId:'HE',  hp:3500, speed:15, size:70, price:1500, image:'./images/tank.png' },
+  tank2:      { name:'中型坦克',   weaponId:'HE',  hp:5000, speed:18, size:80, price:2000, image:'./images/tank2.png' },
+  tank3:      { name:'‌重型坦克',   weaponId:'MPT',  hp:6500, speed:15, size:92, price:2500, image:'./images/tank3.png' },
+  tank4:      { name:'虎式坦克',   weaponId:'HESH',  hp:8000, speed:18, size:110, price:3200, image:'./images/tank4.png' },
+  fighter:   { name:'歼10-歼击机', weaponId:'HE',  hp:2000, speed:600, size:160, price:3000, image:'./images/jian-10.png' },
+  fighter2:   { name:'歼20-歼击机', weaponId:'MPT',  hp:2700, speed:780, size:170, price:4000, image:'./images/jian-20.png' },
+};
+/* 判断是否为飞机兵种：名称含“机”且不含“兵”（排除机枪兵） */
+function isAirUnit(u){
+  const ud = UNIT_DEFS[u.unitType];
+  if (!ud) return false;
+  return ud.name.includes('机') && !ud.name.includes('兵');
+}
+const WEAPONS = {};
+WEAPON_DEFS.forEach(w => WEAPONS[w.id] = w);
+const imgCache = {};
+function preloadImages(){
+  Object.values(UNIT_DEFS).forEach(d => {
+    if (d.image && !imgCache[d.image]){
+      const im = new Image();
+      im.onload = () => { imgCache[d.image] = im; };
+      im.src = d.image;
+    }
+  });
+  // 掩体图片
+  // if (COVER_IMAGE && !imgCache[COVER_IMAGE]){
+  //   const im = new Image();
+  //   im.onload = () => { imgCache[COVER_IMAGE] = im; };
+  //   im.src = COVER_IMAGE;
+  // }
+}
+const bgCache = {};
+function preloadBgs(){
+  Object.values(BATTLE_DEFS).forEach(d => {
+    if (d.bg && !bgCache[d.bg]){
+      const im = new Image();
+      im.onload = () => { bgCache[d.bg] = im; };
+      im.src = d.bg;
+    }
+  });
+}
+/* ================= 战场数据 ================= */
+/* ★ bg 为本地背景图路径，按实际文件位置修改；留空则使用默认绿色草地 ★ */
+const BATTLE_DEFS = {
+  b711:   { name:'711高地争夺战', enemyPlan:{ infantry:5 },              bg:'./images/bg_711.png' },
+  b623:   { name:'623高地争夺战', enemyPlan:{ infantry:8 },              bg:'./images/bg_623.png' },
+  field:  { name:'田野争夺战',   enemyPlan:{ infantry:12, officer:1 },   bg:'./images/bg_623.png' },
+  golden: { name:'黄金之地',     enemyPlan:{ infantry:14, officer:3, plaArmy: 5,machine: 2 },children:[{ name:'黄金之地-决战', enemyPlan:{ infantry:5,officer:3 }}],  bg:'./images/bg_golden.png' },
+  taiyuan: { name:'包围太原',     enemyPlan:{ infantry:20, officer:3, tank2: 1, sgt1: 2, plaArmy: 6,machine: 3 },children:[{ name:'清除宿敌', enemyPlan:{ infantry:10,juji3:2,machine: 3 }}],  bg:'./images/bg_golden.png' },
+  wyzz: { name:'皖豫之战',     enemyPlan:{ infantry:28, officer:5, tank: 2, tank2: 1, sgt1: 2, plaArmy: 10,machine: 4, special: 2 },children:[{ name:'最后的大决战', enemyPlan:{ infantry:15,juji3:2,juji2:2,machine: 3,tank3: 1, sgt2: 3, sgt1: 2 }}],  bg:'./images/villege.png' },
+  hhzy: { name:'淮海战役-孟良崮',     enemyPlan:{ infantry:35, officer:5, tank: 2, sgt1: 5, plaArmy: 5,machine: 8, special: 3 },children:[{ name:'清除宿敌', enemyPlan:{ infantry:15,juji3:2,juji2:2,machine: 1,tank3: 1, sgt2: 3, sgt1: 2, sgt3: 5 }}],  bg:'./images/bg_623.png' },
+
+};
+const COVER_IMAGE = 'https://pic.ibaotu.com/23/05/18/yay/12/14220854_5cd5046.jpg!ww7002';
+/* ================= 全局游戏状态 ================= */
+const G = {
+  running:false, paused:false, rafId:0,
+  W:800, H:600, riverTop:270, riverBottom:330,
+  units:[], bullets:[], covers:[],
+  explosions:[],
+  bgSrc: null,
+  aim:{x:400,y:200},
+  firing:false, triggerConsumed:false, pointers:new Set(),
+  keys:{}, dpad:{up:false,down:false,left:false,right:false},
+  ctx:null, lastTs:0,
+  followPlayer: false,            // ← 新增：是否向我靠近
+};
+
+/* ================= 几何工具 ================= */
+function pointInRect(px,py,rx,ry,rw,rh){
+  return px>=rx && px<=rx+rw && py>=ry && py<=ry+rh;
+}
+function segSeg(x1,y1,x2,y2,x3,y3,x4,y4){
+  const d1x=x2-x1, d1y=y2-y1, d2x=x4-x3, d2y=y4-y3;
+  const den = d1x*d2y - d1y*d2x;
+  if (Math.abs(den) < 1e-9) return false;
+  const ex = x3-x1, ey = y3-y1;
+  const t = (ex*d2y - ey*d2x) / den;
+  const u = (ex*d1y - ey*d1x) / den;
+  return t>=0 && t<=1 && u>=0 && u<=1;
+}
+function segRect(x1,y1,x2,y2,rx,ry,rw,rh){
+  if (Math.max(x1,x2) < rx || Math.min(x1,x2) > rx+rw) return false;
+  if (Math.max(y1,y2) < ry || Math.min(y1,y2) > ry+rh) return false;
+  if (pointInRect(x1,y1,rx,ry,rw,rh) || pointInRect(x2,y2,rx,ry,rw,rh)) return true;
+  return segSeg(x1,y1,x2,y2, rx,ry, rx+rw,ry) ||
+         segSeg(x1,y1,x2,y2, rx+rw,ry, rx+rw,ry+rh) ||
+         segSeg(x1,y1,x2,y2, rx+rw,ry+rh, rx,ry+rh) ||
+         segSeg(x1,y1,x2,y2, rx,ry+rh, rx,ry);
+}
+function segCircle(x1,y1,x2,y2,cx,cy,r){
+  const dx=x2-x1, dy=y2-y1;
+  const l2 = dx*dx + dy*dy;
+  let t = 0;
+  if (l2 > 0) t = ((cx-x1)*dx + (cy-y1)*dy) / l2;
+  t = Math.max(0, Math.min(1, t));
+  const px = x1 + t*dx, py = y1 + t*dy;
+  const ddx = px-cx, ddy = py-cy;
+  return ddx*ddx + ddy*ddy <= r*r;
+}
+
+/* ================= 单位工厂 ================= */
+function mkUnit(side, unitType, name, weaponId, hp, x, y, key){
+  const w = WEAPONS[weaponId];
+  return {
+    side, kind: unitType, unitType, name, weaponId, key: key || null,
+    hp, maxHp: hp, ammo: w.ammo,
+    x, y,
+    angle: side==='ally' ? -Math.PI/2 : Math.PI/2,
+    alive: true, isPlayer: (unitType === 'player'),
+    nextFireAt: 0,
+    nextMoveAt: performance.now() + Math.random()*800,
+    targetX: x, targetY: y,
+    reloading: false,          // 是否在装弹
+    reloadEndAt: 0,            // 装弹完成时间戳
+    offsetX: (Math.random() - 0.5) * 90,
+    offsetY: (Math.random() - 0.5) * 90,
+  };
+}
+function nearestEnemy(u){
+  let best=null, bd=Infinity;
+  for (const o of G.units){
+    if (!o.alive || o.side===u.side) continue;
+    const d = (o.x-u.x)*(o.x-u.x) + (o.y-u.y)*(o.y-u.y);
+    if (d < bd){ bd = d; best = o; }
+  }
+  return best;
+}
+function clampZone(u){
+  const r = 6;
+  u.x = Math.max(r, Math.min(G.W-r, u.x));
+
+  if (isAirUnit(u)){
+    // 飞机可全图移动
+    u.y = Math.max(r, Math.min(G.H-r, u.y));
+    return;
+  }
+
+  if (u.side === 'ally') u.y = Math.max(G.riverBottom + r, Math.min(G.H-r, u.y));
+  else u.y = Math.max(r, Math.min(G.riverTop - r, u.y));
+}
+
+/* ================= 子弹 ================= */
+function fireBullet(u){
+  const w = WEAPONS[u.weaponId];
+  if (u.ammo <= 0 || u.reloading) return;
+  u.ammo--;
+
+  const type = w.type || 'gun';
+  let spd;
+  if (type === 'gun')        spd = 800;
+  else if (type === 'howitzer') spd = 700;
+  else if (type === 'cannon')   spd = 1000;
+  else if (type === 'grenade')  spd = 200;
+  else                          spd = 800;
+
+  const bx = u.x + Math.cos(u.angle)*9;
+  const by = u.y + Math.sin(u.angle)*9;
+  G.bullets.push({
+    x:bx, y:by,
+    vx:Math.cos(u.angle)*spd, vy:Math.sin(u.angle)*spd,
+    side:u.side, damage:w.damage, owner:u, life:6,
+    weaponType: type,
+    explosive: (type === 'howitzer' || type === 'cannon' || type === 'grenade'),
+  });
+}
+
+/* 爆炸处理：directTarget 为直接命中的敌人（可为 null） */
+function doExplosion(b, cx, cy, directTarget){
+  const t = b.weaponType;
+  let radius;
+  if (t === 'cannon')   radius = 62;   // 大口径炮
+  else if (t === 'howitzer') radius = 42; // 榴弹炮
+  else if (t === 'grenade')  radius = 40; // 手榴弹
+  else radius = 0;
+
+  G.explosions.push({ x:cx, y:cy, maxR:radius, start:performance.now(), life:500 });
+
+  for (const u of G.units){
+    if (!u.alive) continue;
+    if (u.side === b.side) continue;            // 只伤害敌方
+    const d = Math.hypot(u.x - cx, u.y - cy);
+    if (d <= radius){
+      const dmg = (u === directTarget) ? b.damage : b.damage * 0.5;
+      u.hp -= dmg;
+      if (u.hp <= 0){ u.hp = 0; u.alive = false; }
+    }
+  }
+}
+
+/* ================= 战斗更新 ================= */
+function updateGame(dt, vm){
+  const now = performance.now();
+
+  /* ---- 玩家移动 ---- */
+  const player = G.units.find(u => u.isPlayer && u.alive);
+  if (player){
+    let dx=0, dy=0;
+    if (G.keys['w'] || G.dpad.up)    dy -= 1;
+    if (G.keys['s'] || G.dpad.down)  dy += 1;
+    if (G.keys['a'] || G.dpad.left)  dx -= 1;
+    if (G.keys['d'] || G.dpad.right) dx += 1;
+    if (dx || dy){
+      const l = Math.hypot(dx,dy);
+      const spd = UNIT_DEFS.player.speed;
+      player.x += dx/l*spd*dt;
+      player.y += dy/l*spd*dt;
+    }
+    clampZone(player);
+    player.angle = Math.atan2(G.aim.y - player.y, G.aim.x - player.x);
+  }
+
+  /* ---- 士兵自由移动 ---- */
+  for (const u of G.units){
+    if (!u.alive || u.isPlayer) continue;
+
+    if (G.followPlayer && player && u.side === 'ally' && !isAirUnit(u)){
+      // 向我靠近：目标点跟随玩家
+      u.targetX = player.x + u.offsetX;
+      u.targetY = player.y + u.offsetY;
+    } else if (G.followPlayer && player && u.side === 'ally' && isAirUnit(u)){
+      // 飞机靠近时保持一点距离，避免完全重叠
+      u.targetX = player.x + u.offsetX * 2;
+      u.targetY = player.y + u.offsetY * 2;
+    } else if (now >= u.nextMoveAt){
+      u.nextMoveAt = now + 500 + Math.random()*500;
+
+      u.targetX = 16 + Math.random()*(G.W-32);
+      if (u.side === 'ally'){
+        if (isAirUnit(u)) u.targetY = 16 + Math.random()*(G.H-32);
+        else u.targetY = G.riverBottom + 16 + Math.random()*Math.max(1, G.H - G.riverBottom - 32);
+      } else {
+        if (isAirUnit(u)) u.targetY = 16 + Math.random()*(G.H-32);
+        else u.targetY = 16 + Math.random()*Math.max(1, G.riverTop - 32);
+      }
+    }
+
+    const dx = u.targetX - u.x, dy = u.targetY - u.y;
+    const d = Math.hypot(dx,dy);
+    if (d > 3){
+      const ud = UNIT_DEFS[u.unitType];
+      const spd = ud ? ud.speed : 95;
+      u.x += dx/d*spd*dt;
+      u.y += dy/d*spd*dt;
+    }
+    clampZone(u);
+
+    const t = nearestEnemy(u);
+    if (t) u.angle = Math.atan2(t.y - u.y, t.x - u.x);
+  }
+  /* ---- 装弹处理 ---- */
+  for (const u of G.units){
+    if (!u.alive) continue;
+    const w = WEAPONS[u.weaponId];
+    if (u.reloading){
+      if (now >= u.reloadEndAt){
+        u.ammo = w.ammo;          // 装填满弹
+        u.reloading = false;
+        if (u.isPlayer) vm.toast('装弹完成');
+      }
+    } else if (u.ammo <= 0){
+      u.reloading = true;
+      u.reloadEndAt = now + 6000;   // 6 秒装弹
+      u.ammo = 0;
+      if (u.isPlayer) vm.toast('装弹中… 6 秒');
+    }
+  }
+    /* ---- 装弹处理 ---- */
+    for (const u of G.units){
+      if (!u.alive) continue;
+      const w = WEAPONS[u.weaponId];
+      if (u.reloading){
+        if (now >= u.reloadEndAt){
+          u.ammo = w.ammo;
+          u.reloading = false;
+          if (u.isPlayer) vm.toast('装弹完成');
+        }
+      } else if (u.ammo <= 0){
+        u.reloading = true;
+        u.reloadEndAt = now + 6000;
+        if (u.isPlayer) vm.toast('装弹中… 6 秒');
+      }
+    }
+
+    /* ---- 清理过期爆炸动画 ---- */
+    for (let i = G.explosions.length - 1; i >= 0; i--){
+      if (now - G.explosions[i].start > G.explosions[i].life) G.explosions.splice(i,1);
+    }
+  /* ---- 开火 ---- */
+  for (const u of G.units){
+    if (!u.alive) continue;
+    const w = WEAPONS[u.weaponId];
+        if (u.ammo <= 0 || u.reloading) continue;
+
+    let want;
+    if (u.isPlayer){
+      want = G.firing;
+      if (w.sniper && G.triggerConsumed) want = false;   // 狙击枪：一次只能打一发
+    } else {
+      want = !!nearestEnemy(u);
+    }
+    if (!want) continue;
+    if (now < u.nextFireAt) continue;
+
+    fireBullet(u);
+    if (u.isPlayer && w.sniper) G.triggerConsumed = true;
+    u.nextFireAt = now + w.fireRate;
+  }
+
+  /* ---- 子弹推进与碰撞 ---- */
+  for (let i = G.bullets.length - 1; i >= 0; i--){
+    const b = G.bullets[i];
+    const totalDist = Math.hypot(b.vx, b.vy) * dt;
+    const steps = Math.max(1, Math.ceil(totalDist / 3));
+    let dead = false;
+
+    for (let s = 0; s < steps && !dead; s++){
+      const ox = b.x, oy = b.y;
+      b.x += b.vx * dt / steps;
+      b.y += b.vy * dt / steps;
+
+      if (b.x < -30 || b.x > G.W+30 || b.y < -30 || b.y > G.H+30){ dead = true; break; }
+
+            // 掩体：己方掩体不阻挡己方子弹，敌方掩体阻挡
+      // let hitCover = false;
+      // for (const c of G.covers){
+      //   const coverSide = c.side || (c.y < G.riverTop ? 'enemy' : 'ally');
+      //   if (coverSide === b.side) continue;
+      //   if (segRect(ox,oy,b.x,b.y, c.x,c.y,c.w,c.h)){ hitCover = true; break; }
+      // }
+
+      // 人
+      for (const u of G.units){
+        if (!u.alive) continue;
+        if (u.side === b.side) continue;
+        if (u === b.owner) continue;
+        const ur = (UNIT_DEFS[u.unitType] ? UNIT_DEFS[u.unitType].size : 10) / 2;
+        if (segCircle(ox,oy,b.x,b.y, u.x,u.y, ur)){
+          if (b.explosive){
+            doExplosion(b, u.x, u.y, u);
+          } else {
+            u.hp -= b.damage;
+            if (u.hp <= 0){ u.hp = 0; u.alive = false; }
+          }
+          dead = true;
+          break;
+        }
+      }
+    }
+
+    if (dead) G.bullets.splice(i,1);
+    else { b.life -= dt; if (b.life <= 0) G.bullets.splice(i,1); }
+  }
+
+  /* ---- 胜负判定 ---- */
+  const allyAlive  = G.units.some(u => u.side==='ally'  && u.alive);
+  const enemyAlive = G.units.some(u => u.side==='enemy' && u.alive);
+  if (!allyAlive || !enemyAlive){
+    endBattle(vm, !enemyAlive && allyAlive);
+  }
+}
+
+/* ================= 结束战斗 ================= */
+function endBattle(vm, win){
+  G.running = false;
+  if (G.rafId) cancelAnimationFrame(G.rafId);
+  G.rafId = 0;
+
+  const def = vm.curStage;               // ← 当前子战场
+  const REWARD = { infantry:35, scout:35, machine:90, officer:150,juji:200,juji2:300,juji3:500,
+                   sgt3:90, sgt2:120, sgt1:500,tank: 2000,tank2: 2500,tank3: 3000,tank4: 5000,
+                   plaArmy:100, plaNavy:100, plaAir:100,
+                   special:580, seal:600 };
+  let stageGain = 100;
+  if (win){
+    const plan = (def && def.enemyPlan) || {};
+    for (const [unitType, count] of Object.entries(plan)){
+      stageGain += (REWARD[unitType] || 0) * count;
+    }
+  } else {
+    stageGain = -50;
+  }
+
+  vm.money = Math.max(0, vm.money + stageGain);
+  vm.campaign.totalGain += stageGain;
+
+  // 保存存活士兵
+  const aliveKeys = new Set();
+  G.units.forEach(u => {
+    if (u.side === 'ally' && u.alive && u.key && u.key !== 'player'){
+      aliveKeys.add(u.key);
+    }
+  });
+  vm.roster.soldiers = vm.roster.soldiers.filter(s => aliveKeys.has(s.id));
+  vm.save();
+
+  renderGame();
+
+  // ---- 战役进程 ----
+  if (!win){
+    // 我方阵亡或本场失败：整个战役结束
+    vm.result = { win:false, gain: vm.campaign.totalGain };
+    vm.screen = 'result';
+    return;
+  }
+
+  const idx = vm.campaign.index;
+  const stages = vm.campaign.stages;
+  if (idx + 1 < stages.length){
+    // 还有子战场：等待 5 秒
+    vm.transition = {
+      active: true,
+      countdown: 3,
+      nextName: stages[idx + 1].name,
+    };
+    vm.startTransitionTimer();
+  } else {
+    // 全部子战场结束：战役胜利
+    vm.result = { win:true, gain: vm.campaign.totalGain };
+    vm.screen = 'result';
+  }
+}
+
+/* ================= 渲染 ================= */
+function renderGame(){
+  const ctx = G.ctx;
+  if (!ctx) return;
+  const W = G.W, H = G.H;
+
+  // 背景
+  const bgImg = G.bgSrc ? bgCache[G.bgSrc] : null;
+  if (bgImg){
+    ctx.drawImage(bgImg, 0, 0, W, H);
+  } else {
+    ctx.fillStyle = '#3d6b2c';
+    ctx.fillRect(0,0,W,H);
+    ctx.strokeStyle = 'rgba(255,255,255,0.035)';
+    ctx.lineWidth = 1;
+    for (let x=0; x<W; x+=44){ ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x,H); ctx.stroke(); }
+    for (let y=0; y<H; y+=44){ ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(W,y); ctx.stroke(); }
+  }
+
+  // 河流
+  // ctx.fillStyle = 'rgba(255,255,255,0)';
+  // ctx.fillRect(0, G.riverTop, W, G.riverBottom - G.riverTop);
+  // ctx.strokeStyle = 'rgba(255,255,255,0)';
+  // ctx.lineWidth = 1.5;
+  // const tt = performance.now()/1000;
+  // for (let i=1;i<4;i++){
+  //   const y = G.riverTop + (G.riverBottom-G.riverTop)*i/4;
+  //   ctx.beginPath();
+  //   for (let x=0; x<=W; x+=12){
+  //     const yy = y + Math.sin(x*0.045 + tt*2 + i*1.7)*2.2;
+  //     if (x===0) ctx.moveTo(x,yy); else ctx.lineTo(x,yy);
+  //   }
+  //   ctx.stroke();
+  // }
+
+  // 掩体
+  // const coverImg = imgCache[COVER_IMAGE];
+  // for (const c of G.covers){
+  //   if (coverImg){
+  //     ctx.drawImage(coverImg, c.x, c.y, c.w, c.h);
+  //   } else {
+  //     ctx.fillStyle = '#6e6a63';
+  //     ctx.fillRect(c.x, c.y, c.w, c.h);
+  //     ctx.strokeStyle = '#4b4842';
+  //     ctx.lineWidth = 2;
+  //     ctx.strokeRect(c.x+1, c.y+1, c.w-2, c.h-2);
+  //     ctx.fillStyle = 'rgba(255,255,255,0.08)';
+  //     ctx.fillRect(c.x+3, c.y+3, c.w-6, 4);
+  //   }
+  // }
+
+  // 单位
+  for (const u of G.units){
+    if (!u.alive) continue;
+
+    const ud = UNIT_DEFS[u.unitType];
+    const sz = ud ? ud.size : 12;
+
+    // 主角的枪
+    if (u.isPlayer){
+      ctx.strokeStyle = '#1b1b1b';
+      ctx.lineWidth = 3.5;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(u.x + Math.cos(u.angle)*4.5, u.y + Math.sin(u.angle)*4.5);
+      ctx.lineTo(u.x + Math.cos(u.angle)*15,  u.y + Math.sin(u.angle)*15);
+      ctx.stroke();
+    }
+
+    // 兵种图片（有图用图，没图用圆点占位）
+    if (ud && ud.image && imgCache[ud.image]){
+      ctx.drawImage(imgCache[ud.image], u.x - sz/2, u.y - sz/2, sz, sz);
+    } else {
+      let color;
+      if (u.side === 'ally') color = u.isPlayer ? '#4fd1ff' : '#5cd65c';
+      else color = (u.unitType === 'officer' || u.unitType === 'sgt1' || u.unitType === 'sgt2' || u.unitType === 'sgt3') ? '#ff9800' : '#e53935';
+      ctx.beginPath();
+      ctx.arc(u.x, u.y, sz/2, 0, Math.PI*2);
+      ctx.fillStyle = color;
+      ctx.fill();
+    }
+
+    // 血条
+    const bw = Math.max(20, sz), bh = 3.5;
+    const bx = u.x - bw/2, by = u.y - sz/2 - 9;
+    ctx.fillStyle = 'rgba(0,0,0,0.6)';
+    ctx.fillRect(bx, by, bw, bh);
+    ctx.fillStyle = u.side === 'ally' ? '#5cd65c' : '#ff5252';
+    ctx.fillRect(bx, by, bw * (u.hp / u.maxHp), bh);
+  }
+  // 爆炸动画
+  for (const ex of G.explosions){
+    const t = Math.min(1, (performance.now() - ex.start) / ex.life);
+    const r = ex.maxR * Math.min(1, t * 2);
+    const alpha = 1 - t;
+    ctx.beginPath();
+    ctx.arc(ex.x, ex.y, r, 0, Math.PI*2);
+    ctx.fillStyle = `rgba(255,180,60,${alpha*0.45})`;
+    ctx.fill();
+    ctx.strokeStyle = `rgba(255,225,120,${alpha})`;
+    ctx.lineWidth = 3;
+    ctx.stroke();
+  }
+  // 子弹（黄色 / 浅蓝色 短光线）
+  ctx.lineCap = 'round';
+  for (const b of G.bullets){
+    if (b.explosive){
+      ctx.beginPath();
+      ctx.arc(b.x, b.y, 5, 0, Math.PI*2);
+      ctx.fillStyle = b.side === 'ally' ? '#ffe23d' : '#9fe6ff';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(0,0,0,0.4)';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+    } else {
+      const spd = Math.hypot(b.vx, b.vy) || 1;
+      const ux = b.vx/spd, uy = b.vy/spd;
+      const len = 15;
+      ctx.strokeStyle = b.side === 'ally' ? '#ffe23d' : '#9fe6ff';
+      ctx.lineWidth = 2.6;
+      ctx.shadowColor = b.side === 'ally' ? '#ffe23d' : '#9fe6ff';
+      ctx.shadowBlur = 6;
+      ctx.beginPath();
+      ctx.moveTo(b.x - ux*len, b.y - uy*len);
+      ctx.lineTo(b.x, b.y);
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+    }
+  }
+
+  // 准星
+  if (G.running){
+    ctx.strokeStyle = 'rgba(255,255,255,0.5)';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.arc(G.aim.x, G.aim.y, 8, 0, Math.PI*2);
+    ctx.moveTo(G.aim.x-13, G.aim.y); ctx.lineTo(G.aim.x-4, G.aim.y);
+    ctx.moveTo(G.aim.x+4, G.aim.y);  ctx.lineTo(G.aim.x+13, G.aim.y);
+    ctx.moveTo(G.aim.x, G.aim.y-13); ctx.lineTo(G.aim.x, G.aim.y-4);
+    ctx.moveTo(G.aim.x, G.aim.y+4);  ctx.lineTo(G.aim.x, G.aim.y+13);
+    ctx.stroke();
+  }
+    // 主角阵亡提示
+  const pUnit = G.units.find(u => u.isPlayer);
+  if (pUnit && !pUnit.alive && G.running){
+    ctx.save();
+    ctx.font = 'bold 38px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = 'rgba(255,80,80,0.92)';
+    ctx.shadowColor = '#000';
+    ctx.shadowBlur = 10;
+    ctx.fillText('你已阵亡', W/2, H/2);
+    ctx.restore();
+  }
+}
+
+/* ================= Vue 应用 ================= */
+const { createApp } = Vue;
+
+createApp({
+  data(){
+    return {
+      screen: 'menu',
+      mobileMode: ('ontouchstart' in window) || navigator.maxTouchPoints > 0,
+      money: 10000,
+      warehouse: [],
+      roster: {
+        player: { name:'我', weaponId:'M4A1', hp:3000, maxHp:3000, unitType:'player' },
+        soldiers: [
+          { id:'s1', name:'步兵1', weaponId:'M16', hp:100, maxHp:100, unitType:'infantry' },
+          { id:'s2', name:'步兵2', weaponId:'M16', hp:100, maxHp:100, unitType:'infantry' },
+        ]
+      },
+      weaponList: WEAPON_DEFS,
+      weaponMap: WEAPONS,
+      battleDefs: BATTLE_DEFS,
+      battle: null,
+      result: { win:false, gain:0 },
+      detailWeapon: null,
+      showLoadout: false,
+      loadoutSel: 'player',
+      toastMsg: '',
+      toastTimer: null,
+      tick: 0,       // 用于刷新 HUD
+      whSel: 'player',
+      hireCounts: {},
+      campaign: { stages:[], index:0, totalGain:0, bg:null, mainKey:null },
+      curStage: null,
+      transition: { active:false, countdown:0, nextName:'' },
+      _transTimer: null,
+      followPlayer: false,
+    };
+  },
+
+  computed: {
+    shopList(){ return WEAPON_DEFS.filter(w => w.price > 0); },
+    loadoutUnits(){
+      const arr = [{ key:'player', name:'我', weaponId:this.roster.player.weaponId, maxHp:this.roster.player.maxHp }];
+      this.roster.soldiers.forEach(s => arr.push({ key:s.id, name:s.name, weaponId:s.weaponId, maxHp:s.maxHp }));
+      return arr;
+    },
+    curUnit(){
+      return this.loadoutUnits.find(u => u.key === this.loadoutSel) || null;
+    },
+    allyAlive(){ this.tick; return G.units.filter(u => u.side==='ally' && u.alive).length; },
+    enemyAlive(){ this.tick; return G.units.filter(u => u.side==='enemy' && u.alive).length; },
+    playerAmmo(){ this.tick; const p = G.units.find(u => u.isPlayer); return p ? p.ammo : 0; },
+    playerWeapon(){ this.tick; const p = G.units.find(u => u.isPlayer); return p ? p.weaponId : 'M4A1'; },
+    whUnit(){
+      if (this.whSel === 'player') return this.roster.player;
+      return this.roster.soldiers.find(s => s.id === this.whSel) || null;
+    },
+    playerReloading(){
+      this.tick;
+      const p = G.units.find(u => u.isPlayer);
+      return p ? p.reloading : false;
+    },
+    hireList(){
+      const o = {};
+      Object.keys(UNIT_DEFS).forEach(k => { if (k !== 'player') o[k] = UNIT_DEFS[k]; });
+      return o;
+    },
+  },
+
+  mounted(){
+    this.load();
+    preloadImages()
+    preloadBgs();
+    window.addEventListener('keydown', this.onKeyDown);
+    window.addEventListener('keyup', this.onKeyUp);
+    window.addEventListener('pointerup', this.onGlobalUp);
+    window.addEventListener('pointercancel', this.onGlobalUp);
+    window.addEventListener('resize', this.onResize);
+    window.addEventListener('orientationchange', this.onResize);
+
+    // HUD 刷新（弹药 / 人数）
+    setInterval(() => { this.tick = (this.tick + 1) % 100000; }, 200);
+  },
+
+  beforeUnmount(){
+    window.removeEventListener('keydown', this.onKeyDown);
+    window.removeEventListener('keyup', this.onKeyUp);
+    window.removeEventListener('pointerup', this.onGlobalUp);
+    window.removeEventListener('pointercancel', this.onGlobalUp);
+    window.removeEventListener('resize', this.onResize);
+    window.removeEventListener('orientationchange', this.onResize);
+    if (this._transTimer) clearInterval(this._transTimer);
+  },
+
+  methods: {
+    /* ---------- 存档 ---------- */
+    save(){
+      try{
+        localStorage.setItem('soldierBattleSave', JSON.stringify({
+          money: this.money,
+          warehouse: this.warehouse,
+          roster: this.roster,
+          mobileMode: this.mobileMode,
+        }));
+      }catch(e){}
+    },
+    load(){
+      try{
+        const raw = localStorage.getItem('soldierBattleSave');
+        if (!raw) return;
+        const d = JSON.parse(raw);
+        if (typeof d.money === 'number') this.money = d.money;
+        if (Array.isArray(d.warehouse)) this.warehouse = d.warehouse;
+        if (d.roster && d.roster.player && Array.isArray(d.roster.soldiers)) this.roster = d.roster;
+        if (typeof d.mobileMode === 'boolean') this.mobileMode = d.mobileMode;
+      }catch(e){}
+    },
+    equipInWarehouse(warehouseIndex){
+      const wid = this.warehouse[warehouseIndex];
+      if (!wid || !this.whUnit) return;
+
+      const oldWid = this.whUnit.weaponId;
+      this.whUnit.weaponId = wid;
+      this.warehouse.splice(warehouseIndex, 1);
+      if (oldWid) this.warehouse.push(oldWid);
+
+      // 如果在战斗中，同步到战场上的单位
+      const key = this.whSel;
+      const u = G.units.find(x => x.key === key || (key === 'player' && x.isPlayer));
+      if (u && u.alive){
+        u.weaponId = wid;
+        u.ammo = WEAPONS[wid].ammo;
+        u.nextFireAt = 0;
+      }
+
+      this.save();
+      this.toast('已为 ' + this.whUnit.name + ' 装备：' + WEAPONS[wid].name);
+    },
+
+    /* ---------- 通用 ---------- */
+    toast(msg){
+      this.toastMsg = msg;
+      clearTimeout(this.toastTimer);
+      this.toastTimer = setTimeout(() => { this.toastMsg = ''; }, 1500);
+    },
+    imgOf(id){
+      const w = WEAPONS[id];
+      if (!w) return '';
+      if (w.image) return w.image;
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="120" height="64">
+        <rect width="120" height="64" rx="8" fill="#11151a" stroke="#3a4550"/>
+        <text x="60" y="38" font-size="13" fill="#8fa3b6" text-anchor="middle"
+          font-family="sans-serif">${w.name}</text></svg>`;
+      return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+    },
+    setMode(m){
+      this.mobileMode = (m === 'mobile');
+      this.save();
+      this.toast(this.mobileMode ? '已切换到手机模式' : '已切换到电脑模式');
+    },
+    unitImg(type){
+      const d = UNIT_DEFS[type];
+      if (!d) return '';
+      if (d.image) return d.image;
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="120" height="64">
+        <rect width="120" height="64" rx="8" fill="#11151a" stroke="#3a4550"/>
+        <text x="60" y="38" font-size="13" fill="#8fa3b6" text-anchor="middle"
+          font-family="sans-serif">${d.name}</text></svg>`;
+      return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+    },
+    unitName(type){
+      const d = UNIT_DEFS[type];
+      return d ? d.name : type;
+    },
+    battleReward(b){
+      const REWARD = { infantry:15, scout:15, machine:20, officer:30,
+                       sgt3:40, sgt2:50, sgt1:60,
+                       plaArmy:25, plaNavy:25, plaAir:20,
+                       special:80, seal:100 };
+      let total = 0;
+      const all = [b, ...(b.children || [])];
+      all.forEach(st => {
+        const plan = st.enemyPlan || {};
+        for (const [ut, cnt] of Object.entries(plan)){
+          total += (REWARD[ut] || 0) * cnt;
+        }
+      });
+      return total;
+    },
+    /* ---------- 商店 ---------- */
+    buy(w){
+      if (this.money < w.price){ this.toast('金钱不足！'); return; }
+      this.money -= w.price;
+      this.warehouse.push(w.id);
+      this.save();
+      this.toast('购买成功：' + w.name);
+    },
+    incHire(key){ this.hireCounts[key] = (this.hireCounts[key] || 1) + 1; },
+    decHire(key){ const v = this.hireCounts[key] || 1; if (v > 1) this.hireCounts[key] = v - 1; },
+    hire(key){
+      const def = UNIT_DEFS[key];
+      const n = this.hireCounts[key] || 1;
+      const cost = def.price * n;
+      if (this.money < cost){ this.toast('金钱不足！'); return; }
+      this.money -= cost;
+
+      for (let i = 0; i < n; i++){
+        const id = 's' + Date.now() + '_' + Math.random().toString(36).slice(2,6);
+        const exist = this.roster.soldiers.filter(s => s.unitType === key).length;
+        this.roster.soldiers.push({
+          id,
+          name: def.name + (exist + 1),
+          unitType: key,
+          weaponId: def.weaponId,
+          hp: def.hp,
+          maxHp: def.hp,
+        });
+      }
+      this.save();
+      this.toast('雇佣成功：' + def.name + ' x' + n);
+    },
+    weaponTypeName(t){
+      return ({ gun:'枪', howitzer:'榴弹炮', cannon:'大口径炮', grenade:'手榴弹' })[t] || t;
+    },
+    /* ---------- 装配 ---------- */
+    openLoadout(){
+      this.loadoutSel = 'player';
+      this.showLoadout = true;
+      if (G.running) G.paused = true;
+    },
+    closeLoadout(){
+      this.showLoadout = false;
+      if (G.running) G.paused = false;
+    },
+        /* 组合雇佣：只按内部配置购买，数量与兵种不显示在界面 */
+    hireCombo(key){
+      const COMBOS = {
+        brigade: {
+          infantry:15, scout:2, machine:3, officer:3, plaArmy:10
+        },
+        heavyBrigade: {
+          scout:2, machine:8, officer:3, plaArmy:12,
+          tankMedium:2, tankHeavy:1
+        },
+        division: {
+          infantry:33, scout:5, machine:5, plaArmy:20, plaNavy:6,
+          officer:5, special:2, sgt3:5, sniper:5, scout:10
+        },
+        infantryDivision: {
+          infantry:33, scout:5, machine:5, plaArmy:20, plaNavy:6,
+          officer:5, special:2, sgt3:5, sniper:5, scout:10
+        },
+        heavyCorps: {
+          infantry:33, scout:5, machine:5, plaArmy:20, plaNavy:6,
+          officer:5, special:2, sgt3:5, sniper:5, scout:10,
+          tankHeavy:2, tankTiger:1, tankNormal:3
+        },
+      };
+
+      const plan = COMBOS[key];
+      if (!plan) return;
+
+      // 计算总价（跳过不存在的兵种）
+      let cost = 0;
+      const list = [];
+      for (const [ut, cnt] of Object.entries(plan)){
+        const ud = UNIT_DEFS[ut];
+        if (!ud) continue;
+        cost += ud.price * cnt;
+        list.push({ ut, cnt, ud });
+      }
+
+      if (cost <= 0){ this.toast('该编队兵种尚未定义'); return; }
+      if (this.money < cost){ this.toast('金钱不足，需要 ' + cost + ' 元'); return; }
+
+      this.money -= cost;
+
+      for (const { ut, cnt, ud } of list){
+        for (let i = 0; i < cnt; i++){
+          const exist = this.roster.soldiers.filter(s => s.unitType === ut).length;
+          this.roster.soldiers.push({
+            id: 's' + Date.now() + '_' + Math.random().toString(36).slice(2,6),
+            name: ud.name + (exist + 1),
+            unitType: ut,
+            weaponId: ud.weaponId,
+            hp: ud.hp,
+            maxHp: ud.hp,
+          });
+        }
+      }
+
+      this.save();
+      this.toast('编队雇佣完成，花费 ' + cost + ' 元');
+    },
+    equip(warehouseIndex){
+      const key = this.loadoutSel;
+      const wid = this.warehouse[warehouseIndex];
+      if (!wid || !key) return;
+
+      let oldWid = null;
+      if (key === 'player'){
+        oldWid = this.roster.player.weaponId;
+        this.roster.player.weaponId = wid;
+      } else {
+        const s = this.roster.soldiers.find(x => x.id === key);
+        if (!s) return;
+        oldWid = s.weaponId;
+        s.weaponId = wid;
+      }
+
+      this.warehouse.splice(warehouseIndex, 1);
+      if (oldWid) this.warehouse.push(oldWid);
+
+      // 同步到战场上存活的单位
+      const u = G.units.find(x => x.key === key || (key === 'player' && x.isPlayer));
+      if (u && u.alive){
+        u.weaponId = wid;
+        u.ammo = WEAPONS[wid].ammo;
+        u.nextFireAt = 0;
+      }
+      this.save();
+      this.toast('已装备：' + WEAPONS[wid].name);
+    },
+    toggleFollow(v){
+      G.followPlayer = !!v;
+      this.followPlayer = G.followPlayer;
+      this.toast(v ? '士兵向我靠近' : '士兵自由移动');
+    },
+    /* ---------- 开始战斗 ---------- */
+    startBattle(key){
+      const main = BATTLE_DEFS[key];
+      const stages = [main, ...(main.children || [])];
+      this.campaign = {
+        stages,
+        index: 0,
+        totalGain: 0,
+        bg: main.bg || null,
+        mainKey: key,
+      };
+      this.battle = main;               // 保留主定义（背景等）
+      this.transition = { active:false, countdown:0, nextName:'' };
+      this.startStage(0);
+    },
+
+    startStage(i){
+      const camp = this.campaign;
+      if (i >= camp.stages.length) return;
+      camp.index = i;
+      this.curStage = camp.stages[i];
+      this.screen = 'game';
+      this.transition.active = false;
+
+      this.$nextTick(() => {
+        this.initCanvas();
+        this.setupBattle();
+        G.paused = false;
+        G.running = true;
+        G.lastTs = performance.now();
+        this.loop();
+      });
+    },
+
+    startTransitionTimer(){
+      clearInterval(this._transTimer);
+      this._transTimer = setInterval(() => {
+        this.transition.countdown--;
+        if (this.transition.countdown <= 0){
+          clearInterval(this._transTimer);
+          this._transTimer = null;
+          this.transition.active = false;
+          this.startStage(this.campaign.index + 1);
+        }
+      }, 1000);
+    },
+
+    initCanvas(){
+      const el = this.$refs.canvas;
+      if (!el) return;
+      const dpr = window.devicePixelRatio || 1;
+      const rect = el.getBoundingClientRect();
+      G.W = Math.max(200, rect.width);
+      G.H = Math.max(200, rect.height);
+      el.width  = Math.round(G.W * dpr);
+      el.height = Math.round(G.H * dpr);
+      G.ctx = el.getContext('2d');
+      G.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    },
+
+    setupBattle(){
+      const def = this.curStage;
+      G.units = [];
+      G.followPlayer = false;
+      this.followPlayer = false;
+      G.bgSrc = (this.battle && this.battle.bg) || null;
+      G.bullets = [];
+      G.covers = [];
+      G.explosions = [];                         // ← 顺便清空爆炸
+      G.keys = {};
+      G.dpad = { up:false, down:false, left:false, right:false };
+      G.firing = false;
+      G.triggerConsumed = false;
+      G.pointers.clear();
+      G.aim = { x: G.W/2, y: G.H*0.35 };
+      G.bgSrc = this.campaign.bg || null;        // ← 用战役主背景
+      G.riverTop = G.H * 0.45;
+      G.riverBottom = G.H * 0.55;
+
+      /* ---- 掩体：1~2 个，宽度不超过屏幕 1/4 ---- */
+      // const coverCount = 1 + Math.floor(Math.random() * 2);
+      // const maxW = G.W / 4;
+      // for (let i = 0; i < coverCount; i++){
+      //   const w = Math.max(26, maxW * (0.55 + Math.random() * 0.45));
+      //   const h = 20 + Math.random() * 42;
+      //   let placed = false, x = 0, y = 0;
+      //   for (let t = 0; t < 80; t++){
+      //     x = Math.random() * Math.max(1, G.W - w);
+      //     y = Math.random() * Math.max(1, G.H - h);
+      //     // 不能压在河上
+      //     if (y + h > G.riverTop - 10 && y < G.riverBottom + 10) continue;
+      //     placed = true;
+      //     break;
+      //   }
+      //   if (placed){
+      //     // 河上方（敌方阵地）的掩体属于敌方，河下方（我方阵地）属于我方
+      //     const side = (y < G.riverTop) ? 'enemy' : 'ally';
+      //     G.covers.push({ x, y, w, h, side });
+      //   }
+      // }
+
+      /* ---- 我方 ---- */
+      G.units.push(mkUnit('ally','player','我', this.roster.player.weaponId, 300,
+        G.W/2, G.H - 70, 'player'));
+
+      const n = this.roster.soldiers.length;
+      this.roster.soldiers.forEach((s, i) => {
+        const def = UNIT_DEFS[s.unitType] || UNIT_DEFS.infantry;
+        const x = G.W * (n === 1 ? 0.25 : 0.16 + 0.68 * (i / (n - 1)));
+        const y = G.H - 34 - Math.random() * 46;
+        G.units.push(mkUnit('ally', s.unitType, s.name, s.weaponId, def.hp, x, y, s.id));
+      });
+
+      /* ---- 敌方 ---- */
+      // def 里新增 enemyPlan 字段来配置敌方兵种构成，格式：{ unitType: 数量 }
+      // 例如：b711: { name:'711高地争夺战', enemyPlan:{ infantry:5 } }
+      const plan = def.enemyPlan || {};
+      for (const [unitType, count] of Object.entries(plan)){
+        const ud = UNIT_DEFS[unitType];
+        if (!ud) continue;
+        for (let i = 0; i < count; i++){
+          const x = 20 + Math.random() * Math.max(1, G.W - 40);
+          const y = 20 + Math.random() * Math.max(1, G.riverTop - 45);
+          G.units.push(mkUnit('enemy', unitType,
+            ud.name + (i+1), ud.weaponId, ud.hp, x, y));
+        }
+      }
+    },
+
+    /* ---------- 主循环 ---------- */
+    loop(){
+      if (!G.running) return;
+      const now = performance.now();
+      let dt = (now - G.lastTs) / 1000;
+      G.lastTs = now;
+      if (dt > 0.05) dt = 0.05;
+
+      if (!G.paused) updateGame(dt, this);
+      renderGame();
+
+      if (G.running) G.rafId = requestAnimationFrame(() => this.loop());
+    },
+
+    /* ---------- 输入 ---------- */
+    onKeyDown(e){
+      const k = e.key.toLowerCase();
+      if (['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright'].includes(k)){
+        e.preventDefault();
+        if (k.startsWith('arrow')) G.keys[k] = true;
+        else G.keys[k] = true;
+      }
+    },
+    onKeyUp(e){
+      const k = e.key.toLowerCase();
+      G.keys[k] = false;
+    },
+    onGlobalUp(e){
+      if (e && e.pointerId !== undefined) G.pointers.delete(e.pointerId);
+      if (G.pointers.size === 0){
+        G.firing = false;
+        G.triggerConsumed = false;
+      }
+    },
+    onCanvasDown(e){
+      if (e.button !== undefined && e.button !== 0) return;
+      const rect = e.currentTarget.getBoundingClientRect();
+      G.aim.x = e.clientX - rect.left;
+      G.aim.y = e.clientY - rect.top;
+      G.pointers.add(e.pointerId);
+      G.firing = true;
+      G.triggerConsumed = false;
+    },
+    onCanvasMove(e){
+      const rect = e.currentTarget.getBoundingClientRect();
+      G.aim.x = e.clientX - rect.left;
+      G.aim.y = e.clientY - rect.top;
+    },
+    onCanvasUp(e){
+      if (e && e.pointerId !== undefined) G.pointers.delete(e.pointerId);
+      if (G.pointers.size === 0){
+        G.firing = false;
+        G.triggerConsumed = false;
+      }
+    },
+    pad(dir, v){
+      G.dpad[dir] = !!v;
+    },
+    fireBtn(v){
+      if (v){
+        G.firing = true;
+        G.triggerConsumed = false;
+      } else {
+        G.firing = false;
+        G.triggerConsumed = false;
+      }
+    },
+    onResize(){
+      if (this.screen !== 'game') return;
+      const oldW = G.W, oldH = G.H;
+      this.initCanvas();
+      if (oldW > 0 && oldH > 0){
+        const sx = G.W / oldW, sy = G.H / oldH;
+        G.units.forEach(u => { u.x *= sx; u.y *= sy; u.targetX *= sx; u.targetY *= sy; });
+        G.covers.forEach(c => { c.x *= sx; c.y *= sy; c.w *= sx; c.h *= sy; });
+      }
+      G.riverTop = G.H * 0.45;
+      G.riverBottom = G.H * 0.55;
+      renderGame();
+    },
+  },
+}).mount('#app');
+</script>
+</body>
+</html>
