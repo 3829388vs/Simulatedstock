@@ -167,7 +167,7 @@
       <button class="big" @click="screen='warehouse'">我的仓库</button>
       <button class="big" @click="screen='soldiers'">我的士兵</button>
       <button class="big" @click="screen='hire'">雇佣</button>
-      <button class="big" @click="screen='weapons'">武器大全</button>
+      <!-- <button class="big" @click="screen='weapons'">武器大全</button> -->
       <button class="big" @click="screen='shop'">商店</button>
     </div>
   </div>
@@ -223,6 +223,9 @@
   <!-- ==================== 我的士兵 ==================== -->
   <div v-if="screen==='soldiers'" class="screen">
     <h2>我的士兵</h2>
+    <div>总人数：{{roster.soldiers.length}}</div>
+    <button class="gray" @click="screen='menu'">返回</button>
+
     <div class="list">
       <div class="item">
         <img class="wimg" :src="unitImg(roster.player.unitType)" alt="">
@@ -241,7 +244,6 @@
         </div>
       </div>
     </div>
-    <button class="gray" @click="screen='menu'">返回</button>
   </div>
   <!-- ==================== 雇佣 ==================== -->
   <div v-if="screen==='hire'" class="screen">
@@ -326,15 +328,7 @@
         <div class="info">
           <div class="wname">{{ b.name }}</div>
           <div class="wattr">
-            敌方：
-            <span v-for="(cnt,ut) in b.enemyPlan" :key="ut">
-              {{ unitName(ut) }} {{ cnt }} 人&nbsp;
-            </span>
-            <span v-if="b.children && b.children.length">
-              · 共 {{ 1 + b.children.length }} 个阶段
-            </span>
-            <br>
-            胜利奖励：{{ battleReward(b) }} 元 · 失败扣除 150 元
+            {{ b.details }}
           </div>
         </div>
         <div style="font-size:26px">⚔️</div>
@@ -350,6 +344,9 @@
       <b :style="{color: result.gain>=0 ? '#7cf07c' : '#ff6b6b'}">
         {{ result.gain>=0 ? '+' : '' }}{{ result.gain }}
       </b> 元
+    </div>
+    <div class="subtitle" v-if="result.captured > 0" style="color:#7cf07c">
+      本战役累计俘虏敌军 {{ result.captured }} 人
     </div>
     <div class="subtitle">当前金钱：<b style="color:#ffd54f">{{ money }}</b> 元</div>
     <button class="big" style="max-width:300px;width:100%" @click="screen='menu'">返回主菜单</button>
@@ -374,8 +371,9 @@
         </span>
       </div>
       <div class="battle-ctrl">
-        <button :class="{active: followPlayer}" @click="toggleFollow(true)">向我靠近</button>
+        <button :class="{active: followPlayer}" @click="toggleFollow(true)">跟我走</button>
         <button :class="{active: !followPlayer}" @click="toggleFollow(false)">自由移动</button>
+        <button :class="{active: selectingActive}" @click="enterSelectMode">框选士兵</button>
       </div>
       <button class="hud-btn loadout-btn" @click="openLoadout">我的装配</button>
 
@@ -397,6 +395,19 @@
         <h2 style="margin-top:0">战场清理中</h2>
         <div class="subtitle" style="margin-bottom:10px">{{ transition.countdown }} 秒后进入下一战场</div>
         <div style="font-size:18px;color:#ffd54f">{{ transition.nextName }}</div>
+        <div v-if="transition.captured > 0" class="subtitle" style="margin-top:10px;color:#7cf07c">
+          本场俘虏敌军 {{ transition.captured }} 人，已编入我的士兵
+        </div>
+      </div>
+    </div>
+    <div v-if="showSelectPanel" class="modal-mask" style="z-index:60">
+      <div class="modal" style="text-align:center;max-width:340px">
+        <h2 style="margin-top:0">已选中 {{ selCount }} 名士兵</h2>
+        <div style="display:flex;flex-direction:column;gap:10px;margin-top:12px">
+          <button @click="applySelectMode('guard')">原地守护</button>
+          <button @click="applySelectMode('follow')">随我来</button>
+          <button class="gray" @click="cancelSelectPanel">取消</button>
+        </div>
       </div>
     </div>
     <!-- 我的装配弹窗 -->
@@ -481,14 +492,15 @@ const WEAPON_DEFS = [
   { id:'M249',  name:'M249机枪',      damage:12, ammo:180, fireRate:120,  sniper:false, price:500, image:'https://img1.baidu.com/it/u=2311046867,1571744061&fm=253&fmt=auto&app=138&f=JPEG?w=500&h=333', type:'gun' },
   { id:'jiatelin',  name:'加特林机枪', damage:12, ammo:300, fireRate:40,  sniper:false, price:1000, image:'https://img1.baidu.com/it/u=1711622511,13378685&fm=253&fmt=auto&app=120&f=JPEG?w=949&h=633', type:'gun' },
     { id:'mark',  name:'马克沁重机枪', damage:10, ammo:250, fireRate:70,  sniper:false, price:800, image:'https://pic.rmb.bdstatic.com/bjh/news/efa65741c81e4239427ad8e334cb039c.png', type:'gun' },
+    { id:'bunkerMG', name:'碉堡重机枪', damage:15, ammo:9999999, fireRate:80, sniper:false, price:0, image:'', type:'gun' },
     { id:'mp5',  name:'MP5冲锋枪', damage:20, ammo:90, fireRate:100,  sniper:false, price:600, image:'https://img1.baidu.com/it/u=3146205002,1284559598&fm=253&fmt=auto&app=138&f=JPEG?w=580&h=413', type:'gun' },
   { id:'P90',   name:'P90冲锋枪',     damage:10, ammo:150, fireRate:80,  sniper:false, price:300, image:'https://q6.itc.cn/q_70/images03/20250119/4886f1dfe65c48f28a93743bc928784d.jpeg', type:'gun' },
-  { id:'howitzer',name:'榴弹炮',   damage:800, ammo:12, fireRate:3000,  sniper:false, price:500, image:'https://bkimg.cdn.bcebos.com/pic/8b82b9014a90f603738d2a3b505ba41bb051f819473f', type:'howitzer' },
-  { id:'HE',   name:'杀伤爆破榴弹',   damage:1200, ammo:10, fireRate:4500,  sniper:false, price:600, image:'https://img2.baidu.com/it/u=697047496,2263721370&fm=253&fmt=auto&app=120&f=JPEG?w=901&h=675', type:'cannon' },
-  { id:'MPT',   name:'MP-T爆破榴弹',   damage:1400, ammo:10, fireRate:4500,  sniper:false, price:700, image:'https://pic.rmb.bdstatic.com/bjh/261117/beautify/558ed273099c6ee55bb7a2f07b9d3b46.jpeg', type:'cannon' },
-  { id:'HESH',   name:'HESH碎甲弹',   damage:1600, ammo:10, fireRate:4500,  sniper:false, price:900, image:'https://i1.hdslb.com/bfs/archive/cc643ff5e01139908ea44df91e8d1358856a4f34.jpg', type:'cannon' },
-  { id:'grenade',   name:'手榴弹',   damage:500, ammo:15, fireRate:2000,  sniper:false, price:500, image:'https://q2.itc.cn/images01/20250107/d333173bc25a44daaab597c13bcffa53.jpeg', type:'grenade' },
-  { id:'grenadeHeight',   name:'高爆手雷',   damage:800, ammo:15, fireRate:2000,  sniper:false, price:900, image:'https://pics4.baidu.com/feed/5d6034a85edf8db16d460db29b3dff44574e74ae.jpeg@f_auto?token=7574490961f268c126b93c8cbce176ce', type:'grenade' },
+  { id:'howitzer',name:'榴弹炮',   damage:800, ammo:12, fireRate:3000,  sniper:false, price:500, image:'https://bkimg.cdn.bcebos.com/pic/8b82b9014a90f603738d2a3b505ba41bb051f819473f',icon: './images/howitzer.png', type:'howitzer' },
+  { id:'HE',   name:'杀伤爆破榴弹',   damage:1200, ammo:8, fireRate:4000,  sniper:false, price:600, image:'https://img2.baidu.com/it/u=697047496,2263721370&fm=253&fmt=auto&app=120&f=JPEG?w=901&h=675',icon: './images/HE.png', type:'cannon' },
+  { id:'MPT',   name:'MP-T爆破榴弹',   damage:1400, ammo:8, fireRate:4000,  sniper:false, price:700, image:'https://pic.rmb.bdstatic.com/bjh/261117/beautify/558ed273099c6ee55bb7a2f07b9d3b46.jpeg',icon: './images/MPT.png', type:'cannon' },
+  { id:'HESH',   name:'HESH碎甲弹',   damage:1600, ammo:8, fireRate:4000,  sniper:false, price:900, image:'https://i1.hdslb.com/bfs/archive/cc643ff5e01139908ea44df91e8d1358856a4f34.jpg',icon: './images/HESH.png', type:'cannon' },
+  { id:'grenade',   name:'手榴弹',   damage:300, ammo:10, fireRate:1500,  sniper:false, price:500, image:'https://q2.itc.cn/images01/20250107/d333173bc25a44daaab597c13bcffa53.jpeg',icon: './images/grenade.png', type:'grenade' },
+  { id:'grenadeHeight',   name:'高爆手雷',   damage:600, ammo:10, fireRate:1500,  sniper:false, price:900, image:'https://pics4.baidu.com/feed/5d6034a85edf8db16d460db29b3dff44574e74ae.jpeg@f_auto?token=7574490961f268c126b93c8cbce176ce',icon: './images/grenadeHeight.png', type:'grenade' },
 ];
 /* =========================================================================
    兵种数据
@@ -501,10 +513,12 @@ const UNIT_DEFS = {
   player:    { name:'我',           weaponId:'M4A1',  hp:500,  speed:90, size:32, price:0,    image:'./images/player.png' },
   infantry:  { name:'步兵',         weaponId:'M16',   hp:100,  speed:60,  size:32, price:60,  image:'./images/infantry.png' },
   scout:     { name:'侦察兵',       weaponId:'P90',   hp:100,  speed:120, size:22, price:90,  image:'./images/scout.png' },
-  machine:   { name:'机枪兵',       weaponId:'M249',  hp:150,  speed:30,  size:38, price:150,  image:'./images/machine.png' },
-  juji:   { name:'狙击手',       weaponId:'M700',  hp:80,  speed:36,  size:32, price:300,  image:'./images/juji.png' },
-  juji2:   { name:'特种狙击手',       weaponId:'SVD',  hp:100,  speed:50,  size:32, price:400,  image:'./images/juji.png' },
-  juji3:   { name:'狙击精英',       weaponId:'M24',  hp:150,  speed:50,  size:32, price:500,  image:'./images/juji.png' },
+  grenade:  { name:'手雷兵',         weaponId:'grenade',   hp:100,  speed:60,  size:32, price:160,  image:'./images/infantry.png' },
+  machine:   { name:'机枪兵',       weaponId:'M249',  hp:150,  speed:50,  size:38, price:150,  image:'./images/machine.png' },
+  machine2:   { name:'重型机枪兵',  weaponId:'mark',  hp:200,  speed:40,  size:38, price:700,  image:'./images/machine.png' },
+  juji:   { name:'狙击手',       weaponId:'M700',  hp:100,  speed:36,  size:32, price:300,  image:'./images/juji.png' },
+  juji2:   { name:'特种狙击手',       weaponId:'SVD',  hp:150,  speed:50,  size:32, price:400,  image:'./images/juji.png' },
+  juji3:   { name:'狙击精英',       weaponId:'M24',  hp:200,  speed:50,  size:32, price:500,  image:'./images/juji.png' },
   officer:   { name:'长官',         weaponId:'AK47',  hp:200,  speed:70,  size:32, price:200,  image:'./images/officer.png' },
   sgt3:      { name:'三级军士长',   weaponId:'AK47',  hp:300,  speed:70,  size:32, price:300,  image:'./images/sgt3.png' },
   sgt2:      { name:'二级军士长',   weaponId:'AK47',  hp:400,  speed:90,  size:32, price:500,  image:'./images/sgt2.png' },
@@ -514,18 +528,31 @@ const UNIT_DEFS = {
   plaAir:    { name:'人民军空军',   weaponId:'M16A4', hp:100,  speed:95, size:32, price:200,  image:'./images/pla_air.png' },
   special:   { name:'特种兵',       weaponId:'QBZ95', hp:800,  speed:110, size:32, price:900,  image:'./images/special.png' },
   seal:      { name:'海豹突击队',   weaponId:'M4A1',  hp:1000, speed:120, size:32, price:1000, image:'./images/seal.png' },
-  tank:      { name:'普通坦克',   weaponId:'HE',  hp:3500, speed:15, size:70, price:1500, image:'./images/tank.png' },
-  tank2:      { name:'中型坦克',   weaponId:'HE',  hp:5000, speed:18, size:80, price:2000, image:'./images/tank2.png' },
-  tank3:      { name:'‌重型坦克',   weaponId:'MPT',  hp:6500, speed:15, size:92, price:2500, image:'./images/tank3.png' },
-  tank4:      { name:'虎式坦克',   weaponId:'HESH',  hp:8000, speed:18, size:110, price:3200, image:'./images/tank4.png' },
+  tank:      { name:'普通坦克',   weaponId:'HE',  hp:3500, speed:45, size:70, price:1500, image:'./images/tank.png' },
+  tank2:      { name:'中型坦克',   weaponId:'HE',  hp:5000, speed:45, size:80, price:2000, image:'./images/tank2.png' },
+  tank3:      { name:'‌重型坦克',   weaponId:'MPT',  hp:6500, speed:40, size:92, price:2500, image:'./images/tank3.png' },
+  tank4:      { name:'虎式坦克',   weaponId:'HESH',  hp:8000, speed:50, size:110, price:3200, image:'./images/tank4.png' },
   fighter:   { name:'歼10-歼击机', weaponId:'HE',  hp:2000, speed:600, size:160, price:3000, image:'./images/jian-10.png' },
   fighter2:   { name:'歼20-歼击机', weaponId:'MPT',  hp:2700, speed:780, size:170, price:4000, image:'./images/jian-20.png' },
+  bunkerNormal:   { name:'普通碉堡', weaponId:'bunkerMG', hp:1500, speed:0, size:224, w:136, h:262, price:6000, image:'./images/diaobao1.png'   },
+  bunkerAdvanced: { name:'高级碉堡', weaponId:'bunkerMG', hp:3000, speed:0, size:252, w:202, h:260, price:8000, image:'./images/diaobao2.png' },
+  bunkerLuxury:   { name:'豪华碉堡', weaponId:'bunkerMG', hp:5500, speed:0, size:310, w:250, h:268, price:12000, image:'./images/diaobao3.png'   },
 };
 /* 判断是否为飞机兵种：名称含“机”且不含“兵”（排除机枪兵） */
 function isAirUnit(u){
   const ud = UNIT_DEFS[u.unitType];
   if (!ud) return false;
+  return (ud.name.includes('机') && !ud.name.includes('兵')) || ud.name.includes('坦克');
+}
+/* 根据兵种类型字符串判断是否飞机 */
+function isAirUnitByType(unitType){
+  const ud = UNIT_DEFS[unitType];
+  if (!ud) return false;
   return ud.name.includes('机') && !ud.name.includes('兵');
+}
+/* 判断是否为碉堡 */
+function isBunker(u){
+  return u && u.unitType && u.unitType.indexOf('bunker') === 0;
 }
 const WEAPONS = {};
 WEAPON_DEFS.forEach(w => WEAPONS[w.id] = w);
@@ -539,11 +566,19 @@ function preloadImages(){
     }
   });
   // 掩体图片
-  // if (COVER_IMAGE && !imgCache[COVER_IMAGE]){
-  //   const im = new Image();
-  //   im.onload = () => { imgCache[COVER_IMAGE] = im; };
-  //   im.src = COVER_IMAGE;
-  // }
+   if (COVER_IMAGE && !imgCache[COVER_IMAGE]){
+     const im = new Image();
+     im.onload = () => { imgCache[COVER_IMAGE] = im; };
+     im.src = COVER_IMAGE;
+   }
+     // 武器图片（爆炸类子弹的图片靠这里加载）
+  Object.values(WEAPONS).forEach(w => {
+    if (w.icon && !imgCache[w.icon]){
+      const im = new Image();
+      im.onload = () => { imgCache[w.icon] = im; };
+      im.src = w.icon;
+    }
+  });
 }
 const bgCache = {};
 function preloadBgs(){
@@ -558,30 +593,87 @@ function preloadBgs(){
 /* ================= 战场数据 ================= */
 /* ★ bg 为本地背景图路径，按实际文件位置修改；留空则使用默认绿色草地 ★ */
 const BATTLE_DEFS = {
-  b711:   { name:'711高地争夺战', enemyPlan:{ infantry:5 },              bg:'./images/bg_711.png' },
-  b623:   { name:'623高地争夺战', enemyPlan:{ infantry:8 },              bg:'./images/bg_623.png' },
-  field:  { name:'田野争夺战',   enemyPlan:{ infantry:12, officer:1 },   bg:'./images/bg_623.png' },
-  golden: { name:'黄金之地',     enemyPlan:{ infantry:14, officer:3, plaArmy: 5,machine: 2 },children:[{ name:'黄金之地-决战', enemyPlan:{ infantry:5,officer:3 }}],  bg:'./images/bg_golden.png' },
-  taiyuan: { name:'包围太原',     enemyPlan:{ infantry:20, officer:3, tank2: 1, sgt1: 2, plaArmy: 6,machine: 3 },children:[{ name:'清除宿敌', enemyPlan:{ infantry:10,juji3:2,machine: 3 }}],  bg:'./images/bg_golden.png' },
-  wyzz: { name:'皖豫之战',     enemyPlan:{ infantry:28, officer:5, tank: 2, tank2: 1, sgt1: 2, plaArmy: 10,machine: 4, special: 2 },children:[{ name:'最后的大决战', enemyPlan:{ infantry:15,juji3:2,juji2:2,machine: 3,tank3: 1, sgt2: 3, sgt1: 2 }}],  bg:'./images/villege.png' },
-  hhzy: { name:'淮海战役-孟良崮',     enemyPlan:{ infantry:35, officer:5, tank: 2, sgt1: 5, plaArmy: 5,machine: 8, special: 3 },children:[{ name:'清除宿敌', enemyPlan:{ infantry:15,juji3:2,juji2:2,machine: 1,tank3: 1, sgt2: 3, sgt1: 2, sgt3: 5 }}],  bg:'./images/bg_623.png' },
-  hhzymain: { name:'淮海战役-主战场',     enemyPlan:{ infantry:50, officer:10, tank: 5, sgt1: 8, sgt1: 8, sgt1: 8, plaArmy: 8,machine: 12, special: 6,fighter:1,fighter2:1,juji3:5,juji2:3 },children:[{ name:'清除宿敌', enemyPlan:{plaArmy: 10, infantry:25,juji3:2,juji2:2,machine: 5,tank3: 2,tank: 6, sgt2: 3, sgt1: 8, sgt3: 5,fighter2:1 }},{ name:'解放', enemyPlan:{plaArmy: 2, infantry:5,juji3:1,juji2:1,machine: 8,tank2: 1,tank: 1, sgt2: 2 }}],  bg:'./images/bg_623.png' },
-  pjzym: { name:'平津战役',     enemyPlan:{ infantry:30, officer:20, tank: 5, sgt1: 5, sgt1: 5, sgt1: 5, plaArmy: 5,machine: 5, special: 6,fighter:1,fighter2:2,juji3:5,juji2:3 },children:[{ name:'副战场', enemyPlan:{infantry:10, officer:10, tank: 2, sgt1: 3, sgt1: 3, sgt1: 3, plaArmy: 2,machine: 8, special: 9,fighter:1,fighter2:1,juji3:1,juji2:2 }}],  bg:'./images/pingjin.jpg' },
+  b711:   { name:'711高地争夺战', enemyPlan:{ infantry:15 },area:1, coverCount:9, attack:false,bg:'./images/bg_711.png',details: '711高地是上甘岭战役中的小争夺战。' },
+  b623:   { name:'623高地争夺战', enemyPlan:{ infantry:25 },area:1, coverCount:9, attack:false,bg:'./images/bg_623.png',details: '623高地是上甘岭战役中的小争夺战。' },
+  field:  { name:'田野争夺战',   enemyPlan:{ infantry:39, officer:3 },area:2, coverCount:9, attack:false,   bg:'./images/bg_623.png',details: '解放战役' },
+  golden: { name:'黄金之地',     enemyPlan:{ infantry:49, officer:5, plaArmy: 8,machine: 5 },area:2, coverCount:10, attack:false,children:[{ name:'黄金之地-决战', enemyPlan:{ infantry:5,officer:3 }}],  bg:'./images/bg_golden.png',details: '解放战役' },
+  taiyuan: { name:'包围太原',     enemyPlan:{ infantry:69,grenade:3, officer:10, tank2: 2, sgt1: 2, plaArmy: 10,machine: 9 },area:3, coverCount:16, attack:false,children:[{ name:'清除宿敌', enemyPlan:{ infantry:10,juji3:2,machine: 3 }}],  bg:'./images/bg_golden.png',details: '太原会战，是1937年9月至11月中国军队抗击侵华日军进攻山西太原地区的大规模战役，由平型关战斗、忻口战役、娘子关防御战、太原保卫战等组成， 与淞沪会战、徐州会战、武汉会战并称抗战第一期四大会战。' },
+  wyzz: { name:'皖豫之战',     enemyPlan:{ infantry:80, officer:15,grenade:5, tank: 3, tank2: 2, sgt1: 3, plaArmy: 15,machine: 10, special: 3 },area:4, coverCount:18, attack:true,children:[{ name:'最后的大决战', enemyPlan:{ infantry:15,juji3:2,juji2:2,machine: 3,tank3: 1, sgt2: 3, sgt1: 2 }}],  bg:'./images/villege.png',details: '解放战役' },
+  hhzy: { name:'淮海战役-孟良崮',     enemyPlan:{ infantry:95, officer:9,grenade:6, tank: 3,tank2: 3, sgt1: 9, plaArmy: 8,machine: 15, special: 5 },area:4, coverCount:23, attack:true,children:[{ name:'清除宿敌', enemyPlan:{ infantry:35,juji3:5,juji2:2,machine: 5,tank3: 2, sgt2: 3, sgt1: 2, sgt3: 5 }}],  bg:'./images/bg_623.png',details: '孟良崮战役是解放战争时期，中国人民解放军华东野战军于1947年5月13日至16日由毛泽东指示，陈毅、粟裕指挥，在山东省临沂市蒙阴县东南孟良崮地区对国民革命军整编第74师进行的进攻作战。孟良崮战役是一场山地运动歼灭战，该战役全歼国民党“五大主力之首”的国民革命军整编第七十四师，一举扭转了华东战局。' },
+  hhzymain: { name:'淮海战役-主战场',area:6, coverCount:32, attack:true,enemyPlan:{ infantry:115,grenade:16, officer:19, tank: 6, sgt1: 12, sgt3: 12, sgt2: 12, plaArmy: 8,machine: 19, special: 8,fighter:2,fighter2:1,juji3:10,juji2:3 },children:[{ name:'清除宿敌', enemyPlan:{plaArmy: 15, infantry:35,juji3:2,juji2:2,machine: 5,tank3: 2,tank: 6, sgt2: 3, sgt1: 8, sgt3: 5,fighter2:1 }},{ name:'解放', enemyPlan:{plaArmy: 2, infantry:5,juji3:1,juji2:1,machine: 8,tank2: 1,tank: 1, sgt2: 2 }}],  bg:'./images/bg_623.png',details:'淮海战役是解放战争中的三大战役中的第二个战役，发生于1948年11月6日至1949年1月10日，由中原野战军和华东野战军以及其他军区部队与地方武装对国民党军徐州集团进行的战略性进攻战役。' },
+  pjzym: { name:'平津战役',area:5, coverCount:27, attack:true,enemyPlan:{ infantry:90, officer:30,grenade:8, tank: 7, sgt1: 5, sgt2: 5, sgt3: 5, plaArmy: 5,machine: 5, special: 6,fighter:1,fighter2:2,juji3:5,juji2:3 },children:[{ name:'副战场', enemyPlan:{infantry:30, officer:20, tank: 2, sgt1: 3, sgt2: 9, sgt3: 9, plaArmy: 2,machine: 8, special: 9,fighter:1,fighter2:1,juji3:5,juji2:2 }}],  bg:'./images/pingjin.png',details: '平津战役是解放战争战略决战阶段三大战役中的最后一役，也是关键一役，由东北野战军、华北军区部队和地方部队百万余人，在东起唐山、西至张家口的500余公里战线上，对国民党军傅作义集团进行的战略性决战，发生于1948年11月29日至1949年1月31日' },
+  dujiang: { name:'渡江战役',area:4, coverCount:20, attack:true,enemyPlan:{ infantry:50, officer:50,grenade:5, tank: 9, sgt1: 8, sgt2: 8, sgt3: 8, plaArmy: 50,machine: 30, special: 9,fighter:2,fighter2:1,juji3:10,juji2:3 },children:[{ name:'副战场', enemyPlan:{infantry:50, officer:15, tank: 2, sgt1: 3, sgt2: 3, sgt3: 3, plaArmy: 5,machine: 5, special: 9,fighter2:1,juji3:2,juji2:1 }}],  bg:'./images/dujiang.png',details:'渡江战役是指解放战争时期，中国人民解放军第二野战军、第三野战军和第四野战军一部，在长江中、下游地区对国民党军进行的规模巨大的强渡江河战役。' },
+  songhu: { name:'淞沪会战',area:3, coverCount:12, attack:true,enemyPlan:{ infantry:100, officer:35,grenade:10, sgt1: 8, sgt2: 8, sgt3: 8, plaArmy: 35,seal:5,machine: 30,tank:12,tank3:2,tan2:2, special: 15,fighter:5,fighter2:3,juji3:8,juji2:15 },children:[{ name:'最后的决战', enemyPlan:{infantry:50, officer:15, sgt1: 3, sgt2: 2, sgt3: 5, plaArmy: 20,seal:2,machine: 10,tank:3,tank3:1, special: 5,fighter:2,juji3:2 }}],  bg:'./images/songhu.png',details: '淞沪会战，又称八一三战役，是全面抗战初期中国军队为保卫上海与日军发生的一次大规模会战。战役自1937年8月13日始，至11月12日终，历时三个月。' },
 
 };
 const COVER_IMAGE = 'https://pic.ibaotu.com/23/05/18/yay/12/14220854_5cd5046.jpg!ww7002';
+/* ================= 空间网格（子弹碰撞优化） ================= */
+const GRID_CELL = 128;
+
+function buildSpatialGrid(){
+  const cols = Math.ceil(G.worldW / GRID_CELL) + 1;
+  const rows = Math.ceil(G.worldH / GRID_CELL) + 1;
+  const grid = new Array(cols * rows);
+  for (let i = 0; i < grid.length; i++) grid[i] = [];
+
+  for (const u of G.units){
+    if (!u.alive) continue;
+    const ud = UNIT_DEFS[u.unitType];
+    let r;
+    if (isBunker(u)){
+      r = Math.max(ud.w, ud.h) / 2;
+    } else {
+      r = (ud ? ud.size : 12) / 2;
+    }
+    r += 8; // 余量，保证子弹 3×3 邻域能覆盖到碰撞半径
+    const minC = Math.max(0, Math.floor((u.x - r) / GRID_CELL));
+    const maxC = Math.min(cols-1, Math.floor((u.x + r) / GRID_CELL));
+    const minR = Math.max(0, Math.floor((u.y - r) / GRID_CELL));
+    const maxR = Math.min(rows-1, Math.floor((u.y + r) / GRID_CELL));
+    for (let gy = minR; gy <= maxR; gy++){
+      for (let gx = minC; gx <= maxC; gx++){
+        grid[gy * cols + gx].push(u);
+      }
+    }
+  }
+  G._grid = { cols, rows, grid };
+}
+
+function nearbyUnits(x, y, outSet){
+  const g = G._grid;
+  if (!g){ for (const u of G.units) outSet.add(u); return; }
+  const cols = g.cols, rows = g.rows, grid = g.grid;
+  const cx = Math.floor(x / GRID_CELL);
+  const cy = Math.floor(y / GRID_CELL);
+  for (let dy = -1; dy <= 1; dy++){
+    const gy = cy + dy;
+    if (gy < 0 || gy >= rows) continue;
+    for (let dx = -1; dx <= 1; dx++){
+      const gx = cx + dx;
+      if (gx < 0 || gx >= cols) continue;
+      const arr = grid[gy * cols + gx];
+      for (let k = 0; k < arr.length; k++) outSet.add(arr[k]);
+    }
+  }
+}
 /* ================= 全局游戏状态 ================= */
 const G = {
   running:false, paused:false, rafId:0,
-  W:800, H:600, riverTop:270, riverBottom:330,
-  units:[], bullets:[], covers:[],
-  explosions:[],
+  W:800, H:600,
+  worldW:800, worldH:600,
+  cam:{ x:0, y:0 },
+  units:[], bullets:[], covers:[], explosions:[],
   bgSrc: null,
+  attackMode: false,
+  followPlayer: false,
+  selecting: false,
+  selStart: null, selEnd: null,
+  selectedSet: new Set(),
   aim:{x:400,y:200},
   firing:false, triggerConsumed:false, pointers:new Set(),
   keys:{}, dpad:{up:false,down:false,left:false,right:false},
   ctx:null, lastTs:0,
-  followPlayer: false,            // ← 新增：是否向我靠近
+  fireDelayUntil: 0,
 };
 
 /* ================= 几何工具 ================= */
@@ -629,10 +721,15 @@ function mkUnit(side, unitType, name, weaponId, hp, x, y, key){
     nextFireAt: 0,
     nextMoveAt: performance.now() + Math.random()*800,
     targetX: x, targetY: y,
-    reloading: false,          // 是否在装弹
-    reloadEndAt: 0,            // 装弹完成时间戳
+    reloading: false,
+    reloadEndAt: 0,
+    deathAt: null,
     offsetX: (Math.random() - 0.5) * 90,
     offsetY: (Math.random() - 0.5) * 90,
+    moveMode: 'free',      // free / follow / guard
+    guardX: x, guardY: y,
+    cachedTarget: null,
+    nextTargetUpdateAt: 0,
   };
 }
 function nearestEnemy(u){
@@ -644,18 +741,61 @@ function nearestEnemy(u){
   }
   return best;
 }
+/* 缓存目标：每 120~240ms 才真正查找一次最近敌人 */
+function getTarget(u, now){
+  if (!u.cachedTarget || !u.cachedTarget.alive || now >= u.nextTargetUpdateAt){
+    u.cachedTarget = nearestEnemy(u);
+    u.nextTargetUpdateAt = now + 120 + Math.random()*120;
+  }
+  return u.cachedTarget;
+}
 function clampZone(u){
   const r = 6;
-  u.x = Math.max(r, Math.min(G.W-r, u.x));
+  u.x = Math.max(r, Math.min(G.worldW - r, u.x));
+  u.y = Math.max(r, Math.min(G.worldH - r, u.y));
+}
 
-  if (isAirUnit(u)){
-    // 飞机可全图移动
-    u.y = Math.max(r, Math.min(G.H-r, u.y));
-    return;
+function circleRectCollide(cx, cy, r, rx, ry, rw, rh){
+  const nx = Math.max(rx, Math.min(cx, rx+rw));
+  const ny = Math.max(ry, Math.min(cy, ry+rh));
+  const dx = cx-nx, dy = cy-ny;
+  return dx*dx + dy*dy < r*r;
+}
+
+/* 带掩体阻挡的移动（飞机无视掩体） */
+function moveUnit(u, dx, dy){
+  if (isAirUnit(u)){ u.x += dx; u.y += dy; return; }
+  const ud = UNIT_DEFS[u.unitType];
+  const r = Math.max(4, (ud ? ud.size : 12) * 0.35);
+  const nx = u.x + dx;
+  if (!G.covers.some(c => circleRectCollide(nx, u.y, r, c.x, c.y, c.w, c.h))) u.x = nx;
+  const ny = u.y + dy;
+  if (!G.covers.some(c => circleRectCollide(u.x, ny, r, c.x, c.y, c.w, c.h))) u.y = ny;
+}
+
+/* 视线检测：飞机无视掩体 */
+function hasLineOfSight(a, b){
+  if (isAirUnit(a) || isAirUnit(b)) return true;
+  const dx = b.x - a.x, dy = b.y - a.y;
+  const d = Math.hypot(dx, dy) || 1;
+  const ux = dx/d, uy = dy/d;
+  const sx = a.x + ux*10, sy = a.y + uy*10;
+  const ex = b.x - ux*6,  ey = b.y - uy*6;
+  for (const c of G.covers){
+    if (segRect(sx, sy, ex, ey, c.x, c.y, c.w, c.h)) return false;
   }
+  return true;
+}
 
-  if (u.side === 'ally') u.y = Math.max(G.riverBottom + r, Math.min(G.H-r, u.y));
-  else u.y = Math.max(r, Math.min(G.riverTop - r, u.y));
+/* 摄像机跟随 */
+function updateCamera(){
+  const p = G.units.find(u => u.isPlayer && u.alive)
+         || G.units.find(u => u.side === 'ally' && u.alive);
+  if (!p) return;
+  const maxX = Math.max(0, G.worldW - G.W);
+  const maxY = Math.max(0, G.worldH - G.H);
+  G.cam.x = Math.max(0, Math.min(maxX, p.x - G.W/2));
+  G.cam.y = Math.max(0, Math.min(maxY, p.y - G.H/2));
 }
 
 /* ================= 子弹 ================= */
@@ -665,32 +805,43 @@ function fireBullet(u){
   u.ammo--;
 
   const type = w.type || 'gun';
-  let spd;
-  if (type === 'gun')        spd = 800;
-  else if (type === 'howitzer') spd = 700;
-  else if (type === 'cannon')   spd = 1000;
-  else if (type === 'grenade')  spd = 200;
+  let spd, radius = 0;
+  if (type === 'gun')          spd = 800;
+  else if (type === 'howitzer'){ spd = 700;  radius = 16;  }
+  else if (type === 'cannon')  { spd = 1000; radius = 20; }
+  else if (type === 'grenade') { spd = 130;  radius = 10;  }
   else                          spd = 800;
 
   /* 非玩家单位：每次开火在目标 X 上随机偏移，最大 ±32px */
-  let fireAngle = u.angle;
+    let fireAngle = u.angle;
   if (!u.isPlayer){
-    const t = nearestEnemy(u);
+    const t = getTarget(u, performance.now());
     if (t){
-      const offsetX = (Math.random() * 2 - 1) * 38;
+      const offsetX = (Math.random() * 2 - 1) * 32;
       fireAngle = Math.atan2(t.y - u.y, (t.x + offsetX) - u.x);
-      u.angle = fireAngle;   // 同步枪口朝向，便于渲染
+      u.angle = fireAngle;
     }
   }
 
-  const bx = u.x + Math.cos(fireAngle)*9;
-  const by = u.y + Math.sin(fireAngle)*9;
+  let fireOff = 9;
+  if (isBunker(u)){
+    const ud = UNIT_DEFS[u.unitType];
+    fireOff = Math.min(ud.w, ud.h) / 2 + 5;
+  }
+  const bx = u.x + Math.cos(fireAngle)*fireOff;
+  const by = u.y + Math.sin(fireAngle)*fireOff;
+
   G.bullets.push({
     x:bx, y:by,
     vx:Math.cos(fireAngle)*spd, vy:Math.sin(fireAngle)*spd,
     side:u.side, damage:w.damage, owner:u, life:6,
     weaponType: type,
     explosive: (type === 'howitzer' || type === 'cannon' || type === 'grenade'),
+    ignoreCover: isAirUnit(u),
+    radius: radius,
+    image: w.icon || '',
+    fuse: (type === 'grenade') ? 5000 : 0,
+    bornAt: performance.now(),
   });
 }
 
@@ -698,22 +849,32 @@ function fireBullet(u){
 function doExplosion(b, cx, cy, directTarget){
   const t = b.weaponType;
   let radius;
-  if (t === 'cannon')   radius = 62;   // 大口径炮
-  else if (t === 'howitzer') radius = 42; // 榴弹炮
-  else if (t === 'grenade')  radius = 40; // 手榴弹
+  if (t === 'cannon')   radius = 82;   // 大口径炮
+  else if (t === 'howitzer') radius = 62; // 榴弹炮
+  else if (t === 'grenade')  radius = 50; // 手榴弹
   else radius = 0;
 
   G.explosions.push({ x:cx, y:cy, maxR:radius, start:performance.now(), life:500 });
 
   for (const u of G.units){
     if (!u.alive) continue;
-    if (u.side === b.side) continue;            // 只伤害敌方
-    const d = Math.hypot(u.x - cx, u.y - cy);
-    if (d <= radius){
-      const dmg = (u === directTarget) ? b.damage : b.damage * 0.5;
-      u.hp -= dmg;
-      if (u.hp <= 0){ u.hp = 0; u.alive = false; }
+    if (u.side === b.side) continue;
+
+    let hit = false;
+    if (isBunker(u)){
+      const ud = UNIT_DEFS[u.unitType];
+      const rx = u.x - ud.w/2, ry = u.y - ud.h/2;
+      const nx = Math.max(rx, Math.min(cx, rx+ud.w));
+      const ny = Math.max(ry, Math.min(cy, ry+ud.h));
+      if (Math.hypot(cx-nx, cy-ny) <= radius) hit = true;
+    } else {
+      if (Math.hypot(u.x - cx, u.y - cy) <= radius) hit = true;
     }
+    if (!hit) continue;
+
+    const dmg = (u === directTarget) ? b.damage : b.damage * 0.5;
+    u.hp -= dmg;
+    if (u.hp <= 0){ u.hp = 0; u.alive = false; }
   }
 }
 
@@ -721,8 +882,61 @@ function doExplosion(b, cx, cy, directTarget){
 function updateGame(dt, vm){
   const now = performance.now();
 
-  /* ---- 玩家移动 ---- */
+  /* ---- 装弹处理 ---- */
+  for (const u of G.units){
+    if (!u.alive) continue;
+    const w = WEAPONS[u.weaponId];
+    if (u.reloading){
+      if (now >= u.reloadEndAt){
+        u.ammo = w.ammo;
+        u.reloading = false;
+        if (u.isPlayer) vm.toast('装弹完成');
+      }
+    } else if (u.ammo <= 0){
+      u.reloading = true;
+      u.reloadEndAt = now + 6000;
+      if (u.isPlayer) vm.toast('装弹中… 6 秒');
+    }
+  }
+
+  /* ---- 清理过期爆炸动画 ---- */
+  for (let i = G.explosions.length - 1; i >= 0; i--){
+    if (now - G.explosions[i].start > G.explosions[i].life) G.explosions.splice(i,1);
+  }
+  /* ---- 主角复活 ---- */
+  const playerUnit = G.units.find(u => u.isPlayer);
+  if (playerUnit && !playerUnit.alive){
+    if (playerUnit.deathAt == null) playerUnit.deathAt = now;
+
+    const otherAllyAlive = G.units.some(u => u.side==='ally' && u.alive && !u.isPlayer);
+
+    if (otherAllyAlive && now - playerUnit.deathAt >= 8000){
+      // 复活：满血满弹，回到我方底部中央
+      playerUnit.alive = true;
+      playerUnit.hp = playerUnit.maxHp;
+      playerUnit.ammo = WEAPONS[playerUnit.weaponId].ammo;
+      playerUnit.reloading = false;
+      playerUnit.nextFireAt = now + 500;
+      playerUnit.deathAt = null;
+
+      let rx = G.worldW / 2, ry = G.worldH - 70;
+      const ud = UNIT_DEFS[playerUnit.unitType];
+      const rr = Math.max(4, (ud ? ud.size : 12) * 0.35);
+      for (let t = 0; t < 30; t++){
+        if (!G.covers.some(c => circleRectCollide(rx, ry, rr, c.x, c.y, c.w, c.h))) break;
+        rx = 40 + Math.random() * Math.max(1, G.worldW - 80);
+        ry = G.worldH * 0.85 + Math.random() * Math.max(1, G.worldH * 0.12);
+      }
+      playerUnit.x = rx;
+      playerUnit.y = ry;
+      clampZone(playerUnit);
+      vm.toast('你已复活');
+    }
+  }
+
   const player = G.units.find(u => u.isPlayer && u.alive);
+
+  /* ---- 玩家移动 ---- */
   if (player){
     let dx=0, dy=0;
     if (G.keys['w'] || G.dpad.up)    dy -= 1;
@@ -732,35 +946,50 @@ function updateGame(dt, vm){
     if (dx || dy){
       const l = Math.hypot(dx,dy);
       const spd = UNIT_DEFS.player.speed;
-      player.x += dx/l*spd*dt;
-      player.y += dy/l*spd*dt;
+      moveUnit(player, dx/l*spd*dt, dy/l*spd*dt);
     }
     clampZone(player);
     player.angle = Math.atan2(G.aim.y - player.y, G.aim.x - player.x);
   }
 
-  /* ---- 士兵自由移动 ---- */
+  /* ---- 士兵移动 ---- */
+  const defendMaxY = G.worldH * 0.45;
   for (const u of G.units){
     if (!u.alive || u.isPlayer) continue;
 
-    if (G.followPlayer && player && u.side === 'ally' && !isAirUnit(u)){
-      // 向我靠近：目标点跟随玩家
-      u.targetX = player.x + u.offsetX;
-      u.targetY = player.y + u.offsetY;
-    } else if (G.followPlayer && player && u.side === 'ally' && isAirUnit(u)){
-      // 飞机靠近时保持一点距离，避免完全重叠
-      u.targetX = player.x + u.offsetX * 2;
-      u.targetY = player.y + u.offsetY * 2;
-    } else if (now >= u.nextMoveAt){
-      u.nextMoveAt = now + 500 + Math.random()*500;
+    if (isBunker(u)){
+      const t = getTarget(u, now);
+      if (t) u.angle = Math.atan2(t.y - u.y, t.x - u.x);
+      continue;
+    }
 
-      u.targetX = 16 + Math.random()*(G.W-32);
-      if (u.side === 'ally'){
-        if (isAirUnit(u)) u.targetY = 16 + Math.random()*(G.H-32);
-        else u.targetY = G.riverBottom + 16 + Math.random()*Math.max(1, G.H - G.riverBottom - 32);
-      } else {
-        if (isAirUnit(u)) u.targetY = 16 + Math.random()*(G.H-32);
-        else u.targetY = 16 + Math.random()*Math.max(1, G.riverTop - 32);
+    // 开局 2 秒内除主角外所有单位不移动
+    if (now < G.fireDelayUntil){
+      const t = getTarget(u, now);
+      if (t) u.angle = Math.atan2(t.y - u.y, t.x - u.x);
+      continue;
+    }
+
+    if (u.side === 'enemy'){
+      if (G.attackMode){
+        const t = getTarget(u, now);
+        if (t){ u.targetX = t.x; u.targetY = t.y; }
+      } else if (now >= u.nextMoveAt){
+        u.nextMoveAt = now + 500 + Math.random()*500;
+        u.targetX = 16 + Math.random()*(G.worldW-32);
+        u.targetY = 16 + Math.random()*Math.max(1, defendMaxY-32);
+      }
+    } else {
+      if (u.moveMode === 'follow' && player && !isAirUnit(u)){
+        u.targetX = player.x + u.offsetX;
+        u.targetY = player.y + u.offsetY;
+      } else if (u.moveMode === 'guard'){
+        u.targetX = u.guardX;
+        u.targetY = u.guardY;
+      } else if (now >= u.nextMoveAt){
+        u.nextMoveAt = now + 500 + Math.random()*500;
+        u.targetX = 16 + Math.random()*(G.worldW-32);
+        u.targetY = G.worldH*0.55 + Math.random()*Math.max(1, G.worldH*0.4);
       }
     }
 
@@ -769,64 +998,28 @@ function updateGame(dt, vm){
     if (d > 3){
       const ud = UNIT_DEFS[u.unitType];
       const spd = ud ? ud.speed : 95;
-      u.x += dx/d*spd*dt;
-      u.y += dy/d*spd*dt;
+      moveUnit(u, dx/d*spd*dt, dy/d*spd*dt);
     }
     clampZone(u);
 
-    const t = nearestEnemy(u);
+    const t = getTarget(u, now);
     if (t) u.angle = Math.atan2(t.y - u.y, t.x - u.x);
   }
-  /* ---- 装弹处理 ---- */
-  for (const u of G.units){
-    if (!u.alive) continue;
-    const w = WEAPONS[u.weaponId];
-    if (u.reloading){
-      if (now >= u.reloadEndAt){
-        u.ammo = w.ammo;          // 装填满弹
-        u.reloading = false;
-        if (u.isPlayer) vm.toast('装弹完成');
-      }
-    } else if (u.ammo <= 0){
-      u.reloading = true;
-      u.reloadEndAt = now + 6000;   // 6 秒装弹
-      u.ammo = 0;
-      if (u.isPlayer) vm.toast('装弹中… 6 秒');
-    }
-  }
-    /* ---- 装弹处理 ---- */
-    for (const u of G.units){
-      if (!u.alive) continue;
-      const w = WEAPONS[u.weaponId];
-      if (u.reloading){
-        if (now >= u.reloadEndAt){
-          u.ammo = w.ammo;
-          u.reloading = false;
-          if (u.isPlayer) vm.toast('装弹完成');
-        }
-      } else if (u.ammo <= 0){
-        u.reloading = true;
-        u.reloadEndAt = now + 6000;
-        if (u.isPlayer) vm.toast('装弹中… 6 秒');
-      }
-    }
 
-    /* ---- 清理过期爆炸动画 ---- */
-    for (let i = G.explosions.length - 1; i >= 0; i--){
-      if (now - G.explosions[i].start > G.explosions[i].life) G.explosions.splice(i,1);
-    }
-  /* ---- 开火 ---- */
+    /* ---- 开火 ---- */
   for (const u of G.units){
     if (!u.alive) continue;
     const w = WEAPONS[u.weaponId];
-        if (u.ammo <= 0 || u.reloading) continue;
+    if (u.ammo <= 0 || u.reloading) continue;
+    if (!u.isPlayer && now < G.fireDelayUntil) continue;
 
     let want;
     if (u.isPlayer){
       want = G.firing;
-      if (w.sniper && G.triggerConsumed) want = false;   // 狙击枪：一次只能打一发
+      if (w.sniper && G.triggerConsumed) want = false;
     } else {
-      want = !!nearestEnemy(u);
+      const t = getTarget(u, now);
+      want = !!t && hasLineOfSight(u, t);
     }
     if (!want) continue;
     if (now < u.nextFireAt) continue;
@@ -836,7 +1029,10 @@ function updateGame(dt, vm){
     u.nextFireAt = now + w.fireRate;
   }
 
-  /* ---- 子弹推进与碰撞 ---- */
+  /* ---- 子弹 ---- */
+  if (G.bullets.length > 0) buildSpatialGrid();
+  const candidates = new Set();
+
   for (let i = G.bullets.length - 1; i >= 0; i--){
     const b = G.bullets[i];
     const totalDist = Math.hypot(b.vx, b.vy) * dt;
@@ -848,22 +1044,42 @@ function updateGame(dt, vm){
       b.x += b.vx * dt / steps;
       b.y += b.vy * dt / steps;
 
-      if (b.x < -30 || b.x > G.W+30 || b.y < -30 || b.y > G.H+30){ dead = true; break; }
+      if (b.x < -30 || b.x > G.worldW+30 || b.y < -30 || b.y > G.worldH+30){ dead = true; break; }
 
-            // 掩体：己方掩体不阻挡己方子弹，敌方掩体阻挡
-      // let hitCover = false;
-      // for (const c of G.covers){
-      //   const coverSide = c.side || (c.y < G.riverTop ? 'enemy' : 'ally');
-      //   if (coverSide === b.side) continue;
-      //   if (segRect(ox,oy,b.x,b.y, c.x,c.y,c.w,c.h)){ hitCover = true; break; }
-      // }
+      // 掩体（手榴弹无视掩体，飞机子弹也无视掩体）
+      if (!b.ignoreCover && b.weaponType !== 'grenade'){
+        const r = b.radius || 0;
+        for (const c of G.covers){
+          if (segRect(ox,oy,b.x,b.y, c.x - r, c.y - r, c.w + r*2, c.h + r*2)){
+            if (b.explosive) doExplosion(b, b.x, b.y, null);
+            dead = true; break;
+          }
+        }
+      }
+      if (dead) break;
 
-      // 人
-      for (const u of G.units){
+      // 只查询子弹附近的单位
+      candidates.clear();
+      nearbyUnits(b.x, b.y, candidates);
+
+      for (const u of candidates){
         if (!u.alive) continue;
         if (u.side === b.side) continue;
         if (u === b.owner) continue;
-        const ur = (UNIT_DEFS[u.unitType] ? UNIT_DEFS[u.unitType].size : 10) / 2;
+
+        if (isBunker(u)){
+          const ud = UNIT_DEFS[u.unitType];
+          const r = b.radius || 0;
+          const rx = u.x - ud.w/2 - r, ry = u.y - ud.h/2 - r;
+          if (segRect(ox, oy, b.x, b.y, rx, ry, ud.w + r*2, ud.h + r*2)){
+            if (b.explosive) doExplosion(b, u.x, u.y, u);
+            dead = true;
+            break;
+          }
+          continue;
+        }
+
+        const ur = (UNIT_DEFS[u.unitType] ? UNIT_DEFS[u.unitType].size : 10) / 2 + (b.radius || 0);
         if (segCircle(ox,oy,b.x,b.y, u.x,u.y, ur)){
           if (b.explosive){
             doExplosion(b, u.x, u.y, u);
@@ -877,11 +1093,18 @@ function updateGame(dt, vm){
       }
     }
 
+    // 手榴弹引信到期：原地爆炸
+    if (!dead && b.fuse > 0 && now - b.bornAt >= b.fuse){
+      doExplosion(b, b.x, b.y, null);
+      dead = true;
+    }
+
     if (dead) G.bullets.splice(i,1);
     else { b.life -= dt; if (b.life <= 0) G.bullets.splice(i,1); }
   }
 
-  /* ---- 胜负判定 ---- */
+  updateCamera();
+
   const allyAlive  = G.units.some(u => u.side==='ally'  && u.alive);
   const enemyAlive = G.units.some(u => u.side==='enemy' && u.alive);
   if (!allyAlive || !enemyAlive){
@@ -907,9 +1130,8 @@ function endBattle(vm, win){
       stageGain += (REWARD[unitType] || 0) * count;
     }
   } else {
-    stageGain = -50;
+    stageGain = -150;
   }
-
   vm.money = Math.max(0, vm.money + stageGain);
   vm.campaign.totalGain += stageGain;
 
@@ -921,14 +1143,36 @@ function endBattle(vm, win){
     }
   });
   vm.roster.soldiers = vm.roster.soldiers.filter(s => aliveKeys.has(s.id));
-  vm.save();
 
+  // ---- 俘虏：每场胜利后，按本场敌人数量 1/3 俘虏，兵种一致 ----
+  let captured = 0;
+  if (win && def && def.enemyPlan){
+    for (const [unitType, cnt] of Object.entries(def.enemyPlan)){
+      const ud = UNIT_DEFS[unitType];
+      if (!ud) continue;
+      const cap = Math.round(cnt / 3);
+      for (let i = 0; i < cap; i++){
+        const exist = vm.roster.soldiers.filter(s => s.unitType === unitType).length;
+        vm.roster.soldiers.push({
+          id: 'cap' + Date.now() + '_' + Math.random().toString(36).slice(2,6),
+          name: ud.name + (exist + 1),
+          unitType,
+          weaponId: ud.weaponId,
+          hp: ud.hp,
+          maxHp: ud.hp,
+        });
+        captured++;
+      }
+    }
+  }
+  vm.campaign.capturedTotal += captured;
+
+  vm.save();
   renderGame();
 
   // ---- 战役进程 ----
   if (!win){
-    // 我方阵亡或本场失败：整个战役结束
-    vm.result = { win:false, gain: vm.campaign.totalGain };
+    vm.result = { win:false, gain: vm.campaign.totalGain, captured: vm.campaign.capturedTotal };
     vm.screen = 'result';
     return;
   }
@@ -936,16 +1180,15 @@ function endBattle(vm, win){
   const idx = vm.campaign.index;
   const stages = vm.campaign.stages;
   if (idx + 1 < stages.length){
-    // 还有子战场：等待 5 秒
     vm.transition = {
       active: true,
-      countdown: 3,
+      countdown: 5,
       nextName: stages[idx + 1].name,
+      captured: captured,
     };
     vm.startTransitionTimer();
   } else {
-    // 全部子战场结束：战役胜利
-    vm.result = { win:true, gain: vm.campaign.totalGain };
+    vm.result = { win:true, gain: vm.campaign.totalGain, captured: vm.campaign.capturedTotal };
     vm.screen = 'result';
   }
 }
@@ -955,115 +1198,155 @@ function renderGame(){
   const ctx = G.ctx;
   if (!ctx) return;
   const W = G.W, H = G.H;
+  const cx = G.cam.x, cy = G.cam.y;
 
   // 背景
   const bgImg = G.bgSrc ? bgCache[G.bgSrc] : null;
   if (bgImg){
-    ctx.drawImage(bgImg, 0, 0, W, H);
+    ctx.drawImage(bgImg, -cx, -cy, G.worldW, G.worldH);
   } else {
     ctx.fillStyle = '#3d6b2c';
     ctx.fillRect(0,0,W,H);
     ctx.strokeStyle = 'rgba(255,255,255,0.035)';
     ctx.lineWidth = 1;
-    for (let x=0; x<W; x+=44){ ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x,H); ctx.stroke(); }
-    for (let y=0; y<H; y+=44){ ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(W,y); ctx.stroke(); }
+    for (let x = -cx % 44; x < W; x += 44){ ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x,H); ctx.stroke(); }
+    for (let y = -cy % 44; y < H; y += 44){ ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(W,y); ctx.stroke(); }
   }
 
-  // 河流
-  // ctx.fillStyle = 'rgba(255,255,255,0)';
-  // ctx.fillRect(0, G.riverTop, W, G.riverBottom - G.riverTop);
-  // ctx.strokeStyle = 'rgba(255,255,255,0)';
-  // ctx.lineWidth = 1.5;
-  // const tt = performance.now()/1000;
-  // for (let i=1;i<4;i++){
-  //   const y = G.riverTop + (G.riverBottom-G.riverTop)*i/4;
-  //   ctx.beginPath();
-  //   for (let x=0; x<=W; x+=12){
-  //     const yy = y + Math.sin(x*0.045 + tt*2 + i*1.7)*2.2;
-  //     if (x===0) ctx.moveTo(x,yy); else ctx.lineTo(x,yy);
-  //   }
-  //   ctx.stroke();
-  // }
-
   // 掩体
-  // const coverImg = imgCache[COVER_IMAGE];
-  // for (const c of G.covers){
-  //   if (coverImg){
-  //     ctx.drawImage(coverImg, c.x, c.y, c.w, c.h);
-  //   } else {
-  //     ctx.fillStyle = '#6e6a63';
-  //     ctx.fillRect(c.x, c.y, c.w, c.h);
-  //     ctx.strokeStyle = '#4b4842';
-  //     ctx.lineWidth = 2;
-  //     ctx.strokeRect(c.x+1, c.y+1, c.w-2, c.h-2);
-  //     ctx.fillStyle = 'rgba(255,255,255,0.08)';
-  //     ctx.fillRect(c.x+3, c.y+3, c.w-6, 4);
-  //   }
-  // }
+  const coverImg = imgCache[COVER_IMAGE];
+  for (const c of G.covers){
+    const x = c.x - cx, y = c.y - cy;
+    if (x + c.w < -20 || x > W+20 || y + c.h < -20 || y > H+20) continue;
+    if (coverImg){
+      ctx.drawImage(coverImg, x, y, c.w, c.h);
+    } else {
+      ctx.fillStyle = '#6e6a63';
+      ctx.fillRect(x, y, c.w, c.h);
+      ctx.strokeStyle = '#4b4842';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(x+1, y+1, c.w-2, c.h-2);
+      ctx.fillStyle = 'rgba(255,255,255,0.08)';
+      ctx.fillRect(x+3, y+3, c.w-6, 4);
+    }
+  }
 
   // 单位
   for (const u of G.units){
     if (!u.alive) continue;
-
+    
+        const sx = u.x - cx, sy = u.y - cy;
     const ud = UNIT_DEFS[u.unitType];
+
+    if (isBunker(u)){
+      const drawW = ud.w, drawH = ud.h;
+      if (sx + drawW/2 < -20 || sx - drawW/2 > W+20 ||
+          sy + drawH/2 < -20 || sy - drawH/2 > H+20) continue;
+
+      const img = imgCache[ud.image];
+      if (img){
+        ctx.drawImage(img, sx - drawW/2, sy - drawH/2, drawW, drawH);
+      } else {
+        ctx.fillStyle = '#555';
+        ctx.fillRect(sx - drawW/2, sy - drawH/2, drawW, drawH);
+        ctx.strokeStyle = '#222';
+        ctx.lineWidth = 3;
+        ctx.strokeRect(sx - drawW/2, sy - drawH/2, drawW, drawH);
+      }
+      // 血条
+      const bw = drawW, bh = 6;
+      const bx2 = sx - bw/2, by2 = sy - drawH/2 - 12;
+      ctx.fillStyle = 'rgba(0,0,0,0.7)';
+      ctx.fillRect(bx2, by2, bw, bh);
+      ctx.fillStyle = '#ff9800';
+      ctx.fillRect(bx2, by2, bw * (u.hp / u.maxHp), bh);
+      continue;
+    }
+
     const sz = ud ? ud.size : 12;
 
-    // 主角的枪
     if (u.isPlayer){
       ctx.strokeStyle = '#1b1b1b';
       ctx.lineWidth = 3.5;
       ctx.lineCap = 'round';
       ctx.beginPath();
-      ctx.moveTo(u.x + Math.cos(u.angle)*4.5, u.y + Math.sin(u.angle)*4.5);
-      ctx.lineTo(u.x + Math.cos(u.angle)*15,  u.y + Math.sin(u.angle)*15);
+      ctx.moveTo(sx + Math.cos(u.angle)*4.5, sy + Math.sin(u.angle)*4.5);
+      ctx.lineTo(sx + Math.cos(u.angle)*15,  sy + Math.sin(u.angle)*15);
       ctx.stroke();
     }
 
-    // 兵种图片（有图用图，没图用圆点占位）
+    if (u.isPlayer){
+      ctx.beginPath();
+      ctx.arc(sx, sy, sz/2 + 6, 0, Math.PI*2);
+      ctx.strokeStyle = 'rgba(80,255,120,0.85)';
+      ctx.lineWidth = 3;
+      ctx.shadowColor = '#7cf07c';
+      ctx.shadowBlur = 10;
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+    }
+
+    if (G.selectedSet && G.selectedSet.has(u)){
+      ctx.beginPath();
+      ctx.arc(sx, sy, sz/2 + 5, 0, Math.PI*2);
+      ctx.strokeStyle = '#4fd1ff';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    }
+
     if (ud && ud.image && imgCache[ud.image]){
-      ctx.drawImage(imgCache[ud.image], u.x - sz/2, u.y - sz/2, sz, sz);
+      ctx.drawImage(imgCache[ud.image], sx - sz/2, sy - sz/2, sz, sz);
     } else {
       let color;
       if (u.side === 'ally') color = u.isPlayer ? '#4fd1ff' : '#5cd65c';
-      else color = (u.unitType === 'officer' || u.unitType === 'sgt1' || u.unitType === 'sgt2' || u.unitType === 'sgt3') ? '#ff9800' : '#e53935';
+      else color = (u.kind === 'officer' || u.unitType === 'sgt1' || u.unitType === 'sgt2' || u.unitType === 'sgt3') ? '#ff9800' : '#e53935';
       ctx.beginPath();
-      ctx.arc(u.x, u.y, sz/2, 0, Math.PI*2);
+      ctx.arc(sx, sy, Math.max(4, sz/2), 0, Math.PI*2);
       ctx.fillStyle = color;
       ctx.fill();
     }
 
-    // 血条
     const bw = Math.max(20, sz), bh = 3.5;
-    const bx = u.x - bw/2, by = u.y - sz/2 - 9;
+    const bx = sx - bw/2, by = sy - sz/2 - 9;
     ctx.fillStyle = 'rgba(0,0,0,0.6)';
     ctx.fillRect(bx, by, bw, bh);
     ctx.fillStyle = u.side === 'ally' ? '#5cd65c' : '#ff5252';
     ctx.fillRect(bx, by, bw * (u.hp / u.maxHp), bh);
   }
-  // 爆炸动画
+
+  // 爆炸
   for (const ex of G.explosions){
     const t = Math.min(1, (performance.now() - ex.start) / ex.life);
     const r = ex.maxR * Math.min(1, t * 2);
     const alpha = 1 - t;
     ctx.beginPath();
-    ctx.arc(ex.x, ex.y, r, 0, Math.PI*2);
+    ctx.arc(ex.x - cx, ex.y - cy, r, 0, Math.PI*2);
     ctx.fillStyle = `rgba(255,180,60,${alpha*0.45})`;
     ctx.fill();
     ctx.strokeStyle = `rgba(255,225,120,${alpha})`;
     ctx.lineWidth = 3;
     ctx.stroke();
   }
-  // 子弹（黄色 / 浅蓝色 短光线）
+
+  // 子弹
   ctx.lineCap = 'round';
   for (const b of G.bullets){
+    const bx = b.x - cx, by = b.y - cy;
     if (b.explosive){
-      ctx.beginPath();
-      ctx.arc(b.x, b.y, 5, 0, Math.PI*2);
-      ctx.fillStyle = b.side === 'ally' ? '#ffe23d' : '#9fe6ff';
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(0,0,0,0.4)';
-      ctx.lineWidth = 1;
-      ctx.stroke();
+      const r = b.radius || 5;
+      const sz = r * 2;
+      const img = b.image ? imgCache[b.image] : null;
+      if (img){
+        ctx.drawImage(img, bx - r, by - r, sz, sz);
+      } else {
+        ctx.beginPath();
+        ctx.arc(bx, by, r, 0, Math.PI*2);
+        ctx.fillStyle = b.side === 'ally' ? '#ffe23d' : '#9fe6ff';
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(0,0,0,0.4)';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+      }
     } else {
       const spd = Math.hypot(b.vx, b.vy) || 1;
       const ux = b.vx/spd, uy = b.vy/spd;
@@ -1073,26 +1356,41 @@ function renderGame(){
       ctx.shadowColor = b.side === 'ally' ? '#ffe23d' : '#9fe6ff';
       ctx.shadowBlur = 6;
       ctx.beginPath();
-      ctx.moveTo(b.x - ux*len, b.y - uy*len);
-      ctx.lineTo(b.x, b.y);
+      ctx.moveTo(bx - ux*len, by - uy*len);
+      ctx.lineTo(bx, by);
       ctx.stroke();
       ctx.shadowBlur = 0;
     }
   }
 
   // 准星
-  if (G.running){
+  if (G.running && !G.selecting){
+    const ax = G.aim.x - cx, ay = G.aim.y - cy;
     ctx.strokeStyle = 'rgba(255,255,255,0.5)';
     ctx.lineWidth = 1.2;
     ctx.beginPath();
-    ctx.arc(G.aim.x, G.aim.y, 8, 0, Math.PI*2);
-    ctx.moveTo(G.aim.x-13, G.aim.y); ctx.lineTo(G.aim.x-4, G.aim.y);
-    ctx.moveTo(G.aim.x+4, G.aim.y);  ctx.lineTo(G.aim.x+13, G.aim.y);
-    ctx.moveTo(G.aim.x, G.aim.y-13); ctx.lineTo(G.aim.x, G.aim.y-4);
-    ctx.moveTo(G.aim.x, G.aim.y+4);  ctx.lineTo(G.aim.x, G.aim.y+13);
+    ctx.arc(ax, ay, 8, 0, Math.PI*2);
+    ctx.moveTo(ax-13, ay); ctx.lineTo(ax-4, ay);
+    ctx.moveTo(ax+4, ay);  ctx.lineTo(ax+13, ay);
+    ctx.moveTo(ax, ay-13); ctx.lineTo(ax, ay-4);
+    ctx.moveTo(ax, ay+4);  ctx.lineTo(ax, ay+13);
     ctx.stroke();
   }
-    // 主角阵亡提示
+
+  // 框选矩形
+  if (G.selecting && G.selStart && G.selEnd){
+    const x = Math.min(G.selStart.x, G.selEnd.x);
+    const y = Math.min(G.selStart.y, G.selEnd.y);
+    const w = Math.abs(G.selEnd.x - G.selStart.x);
+    const h = Math.abs(G.selEnd.y - G.selStart.y);
+    ctx.fillStyle = 'rgba(80,200,255,0.15)';
+    ctx.fillRect(x,y,w,h);
+    ctx.strokeStyle = 'rgba(80,200,255,0.9)';
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(x,y,w,h);
+  }
+
+    // 主角阵亡
   const pUnit = G.units.find(u => u.isPlayer);
   if (pUnit && !pUnit.alive && G.running){
     ctx.save();
@@ -1103,6 +1401,14 @@ function renderGame(){
     ctx.shadowColor = '#000';
     ctx.shadowBlur = 10;
     ctx.fillText('你已阵亡', W/2, H/2);
+
+    if (pUnit.deathAt != null){
+      const remain = Math.max(0, Math.ceil((8000 - (performance.now() - pUnit.deathAt)) / 1000));
+      const otherAllyAlive = G.units.some(u => u.side==='ally' && u.alive && !u.isPlayer);
+      ctx.font = 'bold 18px sans-serif';
+      ctx.fillStyle = 'rgba(255,200,80,0.95)';
+      ctx.fillText(otherAllyAlive ? (remain + ' 秒后可复活') : '无存活友军，无法复活', W/2, H/2 + 40);
+    }
     ctx.restore();
   }
 }
@@ -1118,7 +1424,7 @@ createApp({
       money: 10000,
       warehouse: [],
       roster: {
-        player: { name:'我', weaponId:'M4A1', hp:3000, maxHp:3000, unitType:'player' },
+        player: { name:'我', weaponId:'M4A1', hp:500, maxHp:500, unitType:'player' },
         soldiers: [
           { id:'s1', name:'步兵1', weaponId:'M16', hp:100, maxHp:100, unitType:'infantry' },
           { id:'s2', name:'步兵2', weaponId:'M16', hp:100, maxHp:100, unitType:'infantry' },
@@ -1137,11 +1443,14 @@ createApp({
       tick: 0,       // 用于刷新 HUD
       whSel: 'player',
       hireCounts: {},
-      campaign: { stages:[], index:0, totalGain:0, bg:null, mainKey:null },
+      campaign: { stages:[], index:0, totalGain:0, bg:null, mainKey:null,capturedTotal:0 },
       curStage: null,
       transition: { active:false, countdown:0, nextName:'' },
       _transTimer: null,
       followPlayer: false,
+      showSelectPanel: false,
+      selCount: 0,
+      selectingActive: false,
     };
   },
 
@@ -1347,19 +1656,19 @@ createApp({
           infantry:15, scout:2, machine:3, officer:3, plaArmy:10
         },
         heavyBrigade: {
-          scout:2, machine:8, officer:3, plaArmy:12,
+          scout:2, machine:8, machine2:5, officer:3, plaArmy:12,
           tankMedium:2, tankHeavy:1
         },
         division: {
-          infantry:33, scout:5, machine:5, plaArmy:20, plaNavy:6,
+          infantry:33, scout:5, machine:5, machine2:5, plaArmy:20, plaNavy:6,
           officer:5, special:2, sgt3:5, sniper:5, scout:10
         },
         infantryDivision: {
-          infantry:33, scout:5, machine:5, plaArmy:20, plaNavy:6,
+          infantry:33, scout:5, machine:5, machine2:2, plaArmy:20, plaNavy:6,
           officer:5, special:2, sgt3:5, sniper:5, scout:10
         },
         heavyCorps: {
-          infantry:33, scout:5, machine:5, plaArmy:20, plaNavy:6,
+          infantry:33, scout:5, machine:8, machine2:8, plaArmy:20, plaNavy:6,
           officer:5, special:2, sgt3:5, sniper:5, scout:10,
           tankHeavy:2, tankTiger:1, tankNormal:3
         },
@@ -1432,20 +1741,31 @@ createApp({
     toggleFollow(v){
       G.followPlayer = !!v;
       this.followPlayer = G.followPlayer;
-      this.toast(v ? '士兵向我靠近' : '士兵自由移动');
+      G.units.forEach(u => {
+        if (u.side === 'ally' && !u.isPlayer && u.alive && !isAirUnit(u)){
+          if (v) u.moveMode = 'follow';
+          else if (u.moveMode === 'follow') u.moveMode = 'free';
+        }
+      });
+      this.toast(v ? '所有士兵向我靠近（飞机除外）' : '士兵自由移动');
     },
     /* ---------- 开始战斗 ---------- */
     startBattle(key){
       const main = BATTLE_DEFS[key];
-      const stages = [main, ...(main.children || [])];
-      this.campaign = {
-        stages,
-        index: 0,
-        totalGain: 0,
+      const baseCfg = {
+        area: main.area ?? 1,
+        coverCount: main.coverCount ?? 2,
+        attack: !!main.attack,
         bg: main.bg || null,
-        mainKey: key,
       };
-      this.battle = main;               // 保留主定义（背景等）
+      const stages = [
+        { ...main, ...baseCfg, enemyPlan: main.enemyPlan || {} },
+        ...(main.children || []).map(c => ({
+          ...baseCfg, name: c.name, enemyPlan: c.enemyPlan || {}
+        })),
+      ];
+      this.campaign = { stages, index:0, totalGain:0, bg: baseCfg.bg, mainKey: key,capturedTotal: 0, };
+      this.battle = main;
       this.transition = { active:false, countdown:0, nextName:'' };
       this.startStage(0);
     },
@@ -1495,72 +1815,181 @@ createApp({
     },
 
     setupBattle(){
-      const def = this.curStage;
+      const def = this.curStage || this.battle;
       G.units = [];
-      G.followPlayer = false;
-      this.followPlayer = false;
-      G.bgSrc = (this.battle && this.battle.bg) || null;
       G.bullets = [];
       G.covers = [];
-      G.explosions = [];                         // ← 顺便清空爆炸
+      G.explosions = [];
+      G.selectedSet = new Set();
+      G.selecting = false;
+      G.selStart = null; G.selEnd = null;
       G.keys = {};
       G.dpad = { up:false, down:false, left:false, right:false };
       G.firing = false;
       G.triggerConsumed = false;
       G.pointers.clear();
-      G.aim = { x: G.W/2, y: G.H*0.35 };
-      G.bgSrc = this.campaign.bg || null;        // ← 用战役主背景
-      G.riverTop = G.H * 0.45;
-      G.riverBottom = G.H * 0.55;
+      this.followPlayer = false;
+      G.followPlayer = false;
+      this.selectingActive = false;
+      this.showSelectPanel = false;
 
-      /* ---- 掩体：1~2 个，宽度不超过屏幕 1/4 ---- */
-      // const coverCount = 1 + Math.floor(Math.random() * 2);
-      // const maxW = G.W / 4;
-      // for (let i = 0; i < coverCount; i++){
-      //   const w = Math.max(26, maxW * (0.55 + Math.random() * 0.45));
-      //   const h = 20 + Math.random() * 42;
-      //   let placed = false, x = 0, y = 0;
-      //   for (let t = 0; t < 80; t++){
-      //     x = Math.random() * Math.max(1, G.W - w);
-      //     y = Math.random() * Math.max(1, G.H - h);
-      //     // 不能压在河上
-      //     if (y + h > G.riverTop - 10 && y < G.riverBottom + 10) continue;
-      //     placed = true;
-      //     break;
-      //   }
-      //   if (placed){
-      //     // 河上方（敌方阵地）的掩体属于敌方，河下方（我方阵地）属于我方
-      //     const side = (y < G.riverTop) ? 'enemy' : 'ally';
-      //     G.covers.push({ x, y, w, h, side });
-      //   }
-      // }
+      // 世界尺寸：面积倍数 → 宽高各乘 √area
+      const area = def.area ?? 1;
+      const s = Math.sqrt(Math.max(1, area));
+      G.worldW = Math.max(G.W, Math.round(G.W * s));
+      G.worldH = Math.max(G.H, Math.round(G.H * s));
+      G.cam.x = 0; G.cam.y = 0;
 
-      /* ---- 我方 ---- */
+      G.bgSrc = this.campaign.bg || def.bg || null;
+      G.attackMode = !!def.attack;
+
+      // 掩体
+      const coverCount = def.coverCount ?? 2;
+      const maxW = G.W / 4;
+      for (let i = 0; i < coverCount; i++){
+        const w = Math.max(30, maxW * (0.55 + Math.random()*0.45));
+        const h = 22 + Math.random()*50;
+        let x = 0, y = 0, ok = false;
+        for (let t = 0; t < 80; t++){
+          x = 20 + Math.random() * Math.max(1, G.worldW - w - 40);
+          y = 20 + Math.random() * Math.max(1, G.worldH - h - 40);
+          if (G.covers.some(c => x < c.x+c.w+14 && x+w+14 > c.x && y < c.y+c.h+14 && y+h+14 > c.y)) continue;
+          ok = true; break;
+        }
+        if (ok) G.covers.push({ x, y, w, h });
+      }
+
+      const safePos = (x, y) => {
+        for (let t = 0; t < 30; t++){
+          if (!G.covers.some(c => circleRectCollide(x, y, 16, c.x, c.y, c.w, c.h))) return { x, y };
+          x = 30 + Math.random() * Math.max(1, G.worldW - 60);
+          y = 30 + Math.random() * Math.max(1, G.worldH - 60);
+        }
+        return { x, y };
+      };
+      let enemyTotal = 0;
+      for (const cnt of Object.values(def.enemyPlan || {})) enemyTotal += cnt;
+      const bunkerCount = Math.round(enemyTotal / 50);
+      // 主角：底部中央
+      const pp = safePos(G.worldW/2, G.worldH - 45);
       G.units.push(mkUnit('ally','player','我', this.roster.player.weaponId, 300,
-        G.W/2, G.H - 70, 'player'));
+        pp.x, pp.y, 'player'));
 
-      const n = this.roster.soldiers.length;
-      this.roster.soldiers.forEach((s, i) => {
-        const def = UNIT_DEFS[s.unitType] || UNIT_DEFS.infantry;
-        const x = G.W * (n === 1 ? 0.25 : 0.16 + 0.68 * (i / (n - 1)));
-        const y = G.H - 34 - Math.random() * 46;
-        G.units.push(mkUnit('ally', s.unitType, s.name, s.weaponId, def.hp, x, y, s.id));
+            // 我方士兵：按兵种分组排队，每人边缘间距 18px，自动换行向上堆叠，飞机不参与
+      const groundSoldiers = this.roster.soldiers.filter(s => s.unitType && !isAirUnitByType(s.unitType));
+      const airSoldiers    = this.roster.soldiers.filter(s => s.unitType &&  isAirUnitByType(s.unitType));
+
+      // 按 UNIT_DEFS 中的顺序分组：同一兵种连续
+      const groups = {};
+      groundSoldiers.forEach(s => {
+        if (!groups[s.unitType]) groups[s.unitType] = [];
+        groups[s.unitType].push(s);
+      });
+      const ordered = [];
+      Object.keys(UNIT_DEFS).forEach(type => {
+        if (groups[type]){ ordered.push(...groups[type]); delete groups[type]; }
+      });
+      Object.keys(groups).forEach(type => ordered.push(...groups[type]));
+
+      // 排队参数
+      const GAP = 10;
+      const marginL = G.worldW * 0.06;
+      const marginR = G.worldW * 0.06;
+      const usableW = G.worldW - marginL - marginR;
+
+      // 按可用宽度打包成行
+      const rows = [];
+      let curRow = { items: [], width: 0, maxSize: 0 };
+      ordered.forEach(s => {
+        const ud = UNIT_DEFS[s.unitType] || UNIT_DEFS.infantry;
+        const sz = ud.size || 24;
+        const add = curRow.items.length === 0 ? sz : sz + GAP;
+        if (curRow.items.length > 0 && curRow.width + add > usableW){
+          rows.push(curRow);
+          curRow = { items: [{ s, sz }], width: sz, maxSize: sz };
+        } else {
+          curRow.items.push({ s, sz });
+          curRow.width += add;
+          curRow.maxSize = Math.max(curRow.maxSize, sz);
+        }
+      });
+      if (curRow.items.length) rows.push(curRow);
+
+      // 从底部向上逐行放置（每行居中）
+      let rowCenterY = G.worldH - 105;
+      rows.forEach((row, ri) => {
+        let xCursor = (G.worldW - row.width) / 2;
+        row.items.forEach(({ s, sz }) => {
+          const ud = UNIT_DEFS[s.unitType] || UNIT_DEFS.infantry;
+          const centerX = xCursor + sz/2;
+          G.units.push(mkUnit('ally', s.unitType, s.name, s.weaponId, ud.hp,
+            centerX, rowCenterY, s.id));
+          xCursor += sz + GAP;
+        });
+        if (ri + 1 < rows.length){
+          const nextMax = rows[ri + 1].maxSize;
+          rowCenterY -= (row.maxSize/2 + GAP + nextMax/2);
+        }
       });
 
-      /* ---- 敌方 ---- */
-      // def 里新增 enemyPlan 字段来配置敌方兵种构成，格式：{ unitType: 数量 }
-      // 例如：b711: { name:'711高地争夺战', enemyPlan:{ infantry:5 } }
+      // 飞机不排队，随机放在我方下半区
+      airSoldiers.forEach(s => {
+        const ud = UNIT_DEFS[s.unitType];
+        const x = G.worldW * (0.25 + 0.5 * Math.random());
+        const y = G.worldH * (0.6 + 0.3 * Math.random());
+        G.units.push(mkUnit('ally', s.unitType, s.name, s.weaponId, ud.hp, x, y, s.id));
+      });
+      // 敌方
       const plan = def.enemyPlan || {};
       for (const [unitType, count] of Object.entries(plan)){
         const ud = UNIT_DEFS[unitType];
         if (!ud) continue;
         for (let i = 0; i < count; i++){
-          const x = 20 + Math.random() * Math.max(1, G.W - 40);
-          const y = 20 + Math.random() * Math.max(1, G.riverTop - 45);
-          G.units.push(mkUnit('enemy', unitType,
-            ud.name + (i+1), ud.weaponId, ud.hp, x, y));
+          const x = 30 + Math.random() * Math.max(1, G.worldW - 60);
+          const y = 30 + Math.random() * Math.max(1, G.worldH * 0.25);
+          const p = safePos(x, y);
+          G.units.push(mkUnit('enemy', unitType, ud.name + (i+1), ud.weaponId, ud.hp, p.x, p.y));
         }
       }
+      // 开局 2 秒内除主角外不开火
+      G.fireDelayUntil = performance.now() + 2000;
+
+      // 敌方碉堡
+      const bunkerTypes = ['bunkerNormal', 'bunkerAdvanced', 'bunkerLuxury'];
+      const allyUnits = G.units.filter(u => u.side === 'ally');
+      for (let i = 0; i < bunkerCount; i++){
+        const type = bunkerTypes[Math.floor(Math.random()*3)];
+        const ud = UNIT_DEFS[type];
+        let bx = 0, by = 0, ok = false;
+        for (let t = 0; t < 100; t++){
+          bx = ud.w/2 + 30 + Math.random() * Math.max(1, G.worldW - ud.w - 60);
+          by = ud.h/2 + 30 + Math.random() * Math.max(1, G.worldH * 0.45 - ud.h - 60);
+          // 远离我方
+          if (allyUnits.some(a => Math.hypot(a.x - bx, a.y - by) < 400)) continue;
+          // 不与其它碉堡重叠
+          const overlapBunker = G.units.some(u => {
+            if (!isBunker(u)) return false;
+            const ou = UNIT_DEFS[u.unitType];
+            return Math.abs(u.x - bx) < (ou.w + ud.w)/2 + 24
+                && Math.abs(u.y - by) < (ou.h + ud.h)/2 + 24;
+          });
+          if (overlapBunker) continue;
+          // 不与掩体太重叠
+          if (G.covers.some(c =>
+              bx + ud.w/2 > c.x - 10 && bx - ud.w/2 < c.x + c.w + 10 &&
+              by + ud.h/2 > c.y - 10 && by - ud.h/2 < c.y + c.h + 10)) continue;
+          ok = true; break;
+        }
+        if (!ok) continue;
+        G.units.push(mkUnit('enemy', type, ud.name, ud.weaponId, ud.hp, bx, by));
+      }
+      // 2 秒内所有人不移动（主角除外），2 秒后错峰恢复随机移动
+      G.units.forEach(u => {
+        if (!u.alive || u.isPlayer || isBunker(u)) return;
+        u.nextMoveAt = G.fireDelayUntil + 200 + Math.random()*600;
+      });
+      G.aim = { x: G.worldW/2, y: G.worldH*0.3 };
+      updateCamera();
     },
 
     /* ---------- 主循环 ---------- */
@@ -1600,23 +2029,120 @@ createApp({
     onCanvasDown(e){
       if (e.button !== undefined && e.button !== 0) return;
       const rect = e.currentTarget.getBoundingClientRect();
-      G.aim.x = e.clientX - rect.left;
-      G.aim.y = e.clientY - rect.top;
+      const sx = e.clientX - rect.left;
+      const sy = e.clientY - rect.top;
+
+      if (G.selecting){
+        G.selStart = { x: sx, y: sy };
+        G.selEnd = { x: sx, y: sy };
+        return;
+      }
+
+      G.aim.x = sx + G.cam.x;
+      G.aim.y = sy + G.cam.y;
       G.pointers.add(e.pointerId);
       G.firing = true;
       G.triggerConsumed = false;
     },
     onCanvasMove(e){
       const rect = e.currentTarget.getBoundingClientRect();
-      G.aim.x = e.clientX - rect.left;
-      G.aim.y = e.clientY - rect.top;
+      const sx = e.clientX - rect.left;
+      const sy = e.clientY - rect.top;
+
+      if (G.selecting && G.selStart){
+        G.selEnd = { x: sx, y: sy };
+        return;
+      }
+
+      G.aim.x = sx + G.cam.x;
+      G.aim.y = sy + G.cam.y;
     },
     onCanvasUp(e){
+      if (G.selecting && G.selStart){
+        const rect = e.currentTarget.getBoundingClientRect();
+        G.selEnd = { x: e.clientX - rect.left, y: e.clientY - rect.top };
+        this.finishSelect();
+        return;
+      }
       if (e && e.pointerId !== undefined) G.pointers.delete(e.pointerId);
       if (G.pointers.size === 0){
         G.firing = false;
         G.triggerConsumed = false;
       }
+    },
+    enterSelectMode(){
+      if (!G.running) return;
+      if (G.selecting){
+        G.selecting = false;
+        G.selStart = null; G.selEnd = null;
+        G.paused = false;
+        this.selectingActive = false;
+        return;
+      }
+      G.selecting = true;
+      G.paused = true;
+      G.firing = false;
+      G.triggerConsumed = false;
+      G.selStart = null; G.selEnd = null;
+      this.showSelectPanel = false;
+      this.selectingActive = true;
+      this.toast('拖拽框选我方士兵');
+    },
+
+    finishSelect(){
+      const a = G.selStart, b = G.selEnd;
+      G.selecting = false;
+      this.selectingActive = false;
+      G.selStart = null; G.selEnd = null;
+
+      if (!a || !b){ G.paused = false; return; }
+
+      const x1 = Math.min(a.x, b.x) + G.cam.x;
+      const y1 = Math.min(a.y, b.y) + G.cam.y;
+      const x2 = Math.max(a.x, b.x) + G.cam.x;
+      const y2 = Math.max(a.y, b.y) + G.cam.y;
+
+      if (x2 - x1 < 6 && y2 - y1 < 6){ G.paused = false; return; }
+
+      const sel = G.units.filter(u =>
+        u.alive && u.side === 'ally' && !u.isPlayer &&
+        u.x >= x1 && u.x <= x2 && u.y >= y1 && u.y <= y2
+      );
+
+      G.selectedSet = new Set(sel);
+      if (sel.length === 0){
+        this.toast('未框选到士兵');
+        G.paused = false;
+        this.showSelectPanel = false;
+        return;
+      }
+      this.selCount = sel.length;
+      this.showSelectPanel = true;
+    },
+
+    applySelectMode(mode){
+      let cnt = 0;
+      G.selectedSet.forEach(u => {
+        if (!u.alive) return;
+        if (mode === 'guard'){
+          u.moveMode = 'guard';
+          u.guardX = u.x;
+          u.guardY = u.y;
+        } else if (mode === 'follow'){
+          u.moveMode = 'follow';
+        }
+        cnt++;
+      });
+      this.showSelectPanel = false;
+      G.paused = false;
+      this.toast(mode === 'guard'
+        ? ('已命令 ' + cnt + ' 名士兵原地守护')
+        : ('已命令 ' + cnt + ' 名士兵随你而来'));
+    },
+
+    cancelSelectPanel(){
+      this.showSelectPanel = false;
+      G.paused = false;
     },
     pad(dir, v){
       G.dpad[dir] = !!v;
@@ -1632,15 +2158,8 @@ createApp({
     },
     onResize(){
       if (this.screen !== 'game') return;
-      const oldW = G.W, oldH = G.H;
       this.initCanvas();
-      if (oldW > 0 && oldH > 0){
-        const sx = G.W / oldW, sy = G.H / oldH;
-        G.units.forEach(u => { u.x *= sx; u.y *= sy; u.targetX *= sx; u.targetY *= sy; });
-        G.covers.forEach(c => { c.x *= sx; c.y *= sy; c.w *= sx; c.h *= sy; });
-      }
-      G.riverTop = G.H * 0.45;
-      G.riverBottom = G.H * 0.55;
+      updateCamera();
       renderGame();
     },
   },
