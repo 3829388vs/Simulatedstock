@@ -957,8 +957,9 @@
 			<div class="property-meta" v-if="p.rentMode === 'rent' && p.status !== '建设中'">
               租户：{{ (p.tenants || []).length }} / {{ Math.floor((p.area || 0) / (PROPERTY_RENT_MODES[p.type]?.areaPerTenant || 1)) }}
             </div>
-            <div class="property-meta" v-if="p.rentMode === 'sale' && p.status !== '建设中'">
-              购房者：{{ p.buyersCount || 0 }} 户
+            <div class="property-meta" v-if="p.rentMode === 'sale'">
+              购房者：{{ p.buyersCount || 0 }} / {{ Math.floor((p.area || 0) / 100) }}
+              <span v-if="p.monthlyPropertyFee > 0" style="color:#3fd07c">（已售罄）</span>
             </div>
             <div class="property-status" :class="'status-' + (p.status === '建设中' ? 'building' : p.status === '盈利中' ? 'profit' : 'loss')">
               {{ p.status }}
@@ -1884,9 +1885,20 @@
 
       <template v-if="propertyDetailMode === 'sale'">
         <div class="row"><span>楼盘价格</span><span>{{ propertyDetail.buildingPrice }} 元 / 平</span></div>
-        <div class="row"><span>累计购房者</span><span>{{ propertyDetail.buyersCount }} 户</span></div>
+        <div class="row">
+          <span>购房者 / 总户数</span>
+          <span>{{ propertyDetail.buyersCount || 0 }} / {{ Math.floor((propertyDetail.area || 0) / 100) }}</span>
+        </div>
         <div class="row"><span>本月新增购房者</span><span>{{ propertyDetail.monthlyBuyers || 0 }} 户</span></div>
-        <div class="row"><span>本月收入</span><span class="up">{{ fmtBig(propertyDetail.monthlyRevenue || 0) }}</span></div>
+        <div class="row"><span>本月销售收入</span><span class="up">{{ fmtBig((propertyDetail.monthlyRevenue || 0) - (propertyDetail.monthlyPropertyFee || 0)) }}</span></div>
+        <div class="row" v-if="(propertyDetail.monthlyPropertyFee || 0) > 0">
+          <span>本月物业 + 停车费</span>
+          <span class="up">{{ fmtBig(propertyDetail.monthlyPropertyFee) }}</span>
+        </div>
+        <div class="row" v-if="(propertyDetail.buyersCount || 0) >= Math.floor((propertyDetail.area || 0) / 100)">
+          <span style="color:#3fd07c">已售罄，开始收取物业及停车费</span>
+          <span></span>
+        </div>
       </template>
       <div v-if="propertyDetailMode === 'rent'" style="margin-top:14px;border-top:1px solid #21262d;padding-top:12px">
         <div class="form-item">
@@ -4064,12 +4076,7 @@ function productRndDays(type) {
   });
   return needDays;
 }
-/** 自研产品每件售价：2000 + (研发投入万元 + 追加投资万元) × 0.85 */
-function calcSelfProductUnitPrice(prod) {
-  const investWan = Number(prod.investWan) || 0;
-  const extraWan = Number(prod.extraInvestWan) || 0;
-  return round2(2000 + (investWan + extraWan) * 0.85);
-}
+
 function calcProductWeeklyRange(prod) {
     const totalInvestWan = (Number(prod.investWan) || 0) + (Number(prod.extraInvestWan) || 0);
     const investYuan = totalInvestWan * 10000;
@@ -4402,14 +4409,14 @@ const SHOP_MATERIAL_RATE = 0.57;            // 物料成本占月销售额 57%
 const SHOP_MATERIAL_TYPES = ['餐饮', '超市', '五金建材', '珠宝首饰', '电动车行'];
 
 function shopStaffCountByArea(area) {
-  return Math.max(1, Math.ceil((Number(area) || 0) / SHOP_STAFF_AREA_PER) + 2);
+  return Math.max(1, Math.ceil((Number(area) || 0) / SHOP_STAFF_AREA_PER));
 }
 
 function shopHasBrand(type) {
   return Array.isArray(SHOP_BRANDS[type]) && SHOP_BRANDS[type].length > 0;
 }
 
-const SHOP_AREA_OPTIONS = [30, 50, 100, 150, 200, 300, 500, 800, 1300, 2000, 3000, 3800];
+const SHOP_AREA_OPTIONS = [30, 50, 100, 150, 200, 300, 500, 800, 1300, 2000, 3000];
 
 function shopRentPerSqm(city) {
   const price = PROPERTY_CITY_PRICE[city] || PROPERTY_DEFAULT_CITY_PRICE;
@@ -4647,7 +4654,7 @@ function genBidProject(company) {
 
   const [minQ, maxQ] = orderQtyRange(unit);
   const qty = randInt(minQ, maxQ);
-  const amount = qty * 5000;
+  const amount = qty * 7000;
   const minDays = Math.max(1, Math.floor(qty / 230));
   const maxDays = Math.max(minDays + 1, Math.floor(qty / 70));
   const days = randInt(minDays, maxDays);
@@ -4762,7 +4769,15 @@ function calcFairRent(prop) {
 function calcFairPrice(prop) {
   return Math.floor((Number(prop.landUnitPrice) || 0) * 1.8);
 }
-
+/** 地产开发、办公楼的「地价计价面积」分档；其他类型按实际面积 */
+function calcLandBillableArea(type, area) {
+  const a = Number(area) || 0;
+  if (type !== '地产开发' && type !== '办公楼') return a;
+  if (a < 1500) return 600;
+  if (a < 3500) return 1200;
+  if (a < 5500) return 1500;
+  return 2000;
+}
 /** 地段热度：地价 / 100000，clamp 到 0.2 ~ 1.2 */
 function calcLocationHeat(prop) {
   const land = Number(prop.landUnitPrice) || 0;
@@ -5030,6 +5045,7 @@ function normalizeCompany(company) {
       if (p.monthlyBuyers == null) p.monthlyBuyers = 0;
       if (p.monthlyRevenue == null) p.monthlyRevenue = 0;
       if (p.firstMonthSettled == null) p.firstMonthSettled = true;   // 旧存档视为已过首月
+      if (p.monthlyPropertyFee == null) p.monthlyPropertyFee = 0;
     }
     if (p.lastMonthSettle == null) {
       p.lastMonthSettle = p.buildDate ? p.buildDate.slice(0, 7) : fmtMonth(new Date());
@@ -6032,11 +6048,8 @@ createApp({
     },
     propertyLandCost() {
       const area = Number(this.propertyForm.area) || 0;
-	  let cost = round2(this.propertyLandUnitPrice * area)
-	  if(this.propertyForm.type == '景区'){
-		  cost = cost*0.2
-	  }
-      return cost;
+      const billable = calcLandBillableArea(this.propertyForm.type, area);
+      return round2(this.propertyLandUnitPrice * billable);
     },
     propertyBuildingUnitPrice() {
       const t = PROPERTY_TYPES[this.propertyForm.type];
@@ -7288,21 +7301,32 @@ createApp({
             if (add > 0) changed = true;
 
           } else if (mode === 'sale') {
-            const price = Number(prop.buildingPrice) || 0;
-            const add = calcMonthlyNewBuyers(prop, winter, eraBonus);
+              const price = Number(prop.buildingPrice) || 0;
+              const add = calcMonthlyNewBuyers(prop, winter, eraBonus);
+              const totalUnits = Math.floor((Number(prop.area) || 0) / 100);
 
-            if (!prop.firstMonthSettled) {
-              prop.monthlyBuyers = (prop.monthlyBuyers || 0) + add;
-              prop.buyersCount  = (prop.buyersCount || 0) + add;
-              prop.monthlyRevenue = round2((prop.monthlyRevenue || 0) + add * price * 100);
-              prop.firstMonthSettled = true;
-            } else {
-              prop.monthlyBuyers = add;
-              prop.buyersCount  = (prop.buyersCount || 0) + add;
-              prop.monthlyRevenue = round2(add * price * 100);
+              if (!prop.firstMonthSettled) {
+                prop.monthlyBuyers = (prop.monthlyBuyers || 0) + add;
+                prop.buyersCount  = (prop.buyersCount || 0) + add;
+                prop.monthlyRevenue = round2((prop.monthlyRevenue || 0) + add * price * 100);
+                prop.firstMonthSettled = true;
+              } else {
+                prop.monthlyBuyers = add;
+                prop.buyersCount  = (prop.buyersCount || 0) + add;
+                prop.monthlyRevenue = round2(add * price * 100);
+              }
+
+              // 购房者已满：每户每月收物业费 180 元 + 停车费 200 元
+              if (totalUnits > 0 && prop.buyersCount >= totalUnits) {
+                const propertyFee = round2(prop.buyersCount * (180 + 200));
+                prop.monthlyRevenue = round2(prop.monthlyRevenue + propertyFee);
+                prop.monthlyPropertyFee = propertyFee;
+              } else {
+                prop.monthlyPropertyFee = 0;
+              }
+
+              changed = true;
             }
-            changed = true;
-          }
 
           return changed;
         },
@@ -7559,8 +7583,7 @@ createApp({
               prod.inventory = round2((Number(prod.inventory) || 0) + addInventory);
             }
 
-            const unitPrice = calcSelfProductUnitPrice(prod);
-            let amount = round2(effectiveSales * unitPrice);
+            let amount = round2(effectiveSales * 7000);
             let weeklySellMoney = amount
             let chengben = 0
             let shengchanchengben = 0
@@ -7568,11 +7591,11 @@ createApp({
                 if(prod.type == e){	
                   amount = amount - (amount*(1 - PRODUCT_TYPE_INFO[e].maoli))*(1-packaging*0.12) //扣除毛利的成本
                   if (addInventory > 0) { //厂房的货也要扣除生产成本
-                    chengben = (round2(addInventory * unitPrice)*(1 - PRODUCT_TYPE_INFO[e].maoli))*(1-packaging*0.12)
+                    chengben = (round2(addInventory * 7000)*(1 - PRODUCT_TYPE_INFO[e].maoli))*(1-packaging*0.12)
                     game.cash = round2((Number(game.cash) || 0) - chengben);
                   }
                   if (prod.stockMode !== 'store') { //满足外部需求时的生产成本
-                    shengchanchengben = (round2(effectiveSales * unitPrice)*(1 - PRODUCT_TYPE_INFO[e].maoli))*(1-packaging*0.12)
+                    shengchanchengben = (round2(effectiveSales * 7000)*(1 - PRODUCT_TYPE_INFO[e].maoli))*(1-packaging*0.12)
                   }else{
                     amount = 0
                   }
@@ -10750,7 +10773,9 @@ deliverOrder(order) {
     this.purchaseProductDetail = (company.products || []).find(p => p.id === prod.id);
     this.showToast(`「${target.name}」售价已改为 ${newPrice} 元`);
   },
-  
+  calcLandBillableArea(type, area) {
+    return calcLandBillableArea(type, area);
+  },
   toggleOnlineEmployee(empId) {
     const prod = this.purchaseProductDetail;
     if (!prod) return;
